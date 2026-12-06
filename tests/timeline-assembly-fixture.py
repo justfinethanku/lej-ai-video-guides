@@ -43,8 +43,6 @@ class Timeline:
     def AddTrack(self, kind, *args):
         if kind == 'audio':
             self.project.audio_attempts += 1
-            # A broken builder must not hang this test process. The assertion still
-            # requires the first rejected AddTrack to stop, before this tripwire.
             if self.project.audio_attempts > 2: raise RuntimeError('fixture runaway audio loop')
             if self.project.reject_audio: return False
         self.tracks[kind] += 1; return True
@@ -131,7 +129,6 @@ class AssemblyTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('assembly_resolve',local); self.module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {'DaVinciResolveScript':types.SimpleNamespace(scriptapp=lambda *a:resolve)}), patch.dict(os.environ):
             os.environ.pop('GUIDES_MEDIA',None); spec.loader.exec_module(self.module)
-        # Styling is unrelated to placement acceptance. Import and planning run as written.
         self.module.lower_third = lambda *a: None
         self.renders = self.media/'demo/renders'
 
@@ -168,7 +165,6 @@ class AssemblyTests(unittest.TestCase):
     def test_empty_picture_voice_title_or_music_reply_never_reaches_render(self):
         for kind in ['picture','voice','title','music']:
             with self.subTest(kind=kind):
-                # Reinitialize each independent version/root so previous evidence cannot mask a failure.
                 case = AssemblyTests(); case.setUp()
                 try:
                     case.project.reject = kind

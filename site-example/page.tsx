@@ -2,16 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { sessionUserId } from "@/lib/auth"; // your app's own "who is signed in" check
-import { asOfLabel, assetUrl, isVideo, loadGuides, runningTime } from "@/lib/guides"; // guides.ts
+import { sessionUserId } from "@/lib/auth";
+import { asOfLabel, assetUrl, isVideo, loadGuides, runningTime } from "@/lib/guides";
 import "./guides.css";
 import GuideVideo from "./GuideVideo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Guides" };
 
-// Pictures in the written guides: screenshots as images, motion loops (.mp4) as silent looping video. Their Markdown
-// says asset:<path>; the signed link for this visit replaces it here.
 function pictures(signed: Record<string, string>): Components {
   return {
     img: ({ src, alt }) => {
@@ -28,7 +26,6 @@ function pictures(signed: Record<string, string>): Components {
 // Let asset: through (the default drops unknown schemes); everything else gets the usual safety check.
 const keepAssets = (url: string) => (url.startsWith("asset:") ? url : defaultUrlTransform(url));
 
-/** One section per page of the site: its name, the narrated video, and the written guide folded underneath. */
 export default async function GuidesPage() {
   const [userId, guides] = await Promise.all([sessionUserId(), loadGuides()]);
   if (!userId) redirect("/login");

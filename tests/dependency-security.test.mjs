@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-// Resolve the actual copies consumed by the rendering toolchain, rather than an unrelated direct dependency.
 const require = createRequire(import.meta.url);
 const bundler = createRequire(require.resolve("@remotion/bundler"));
 const postcss = createRequire(bundler.resolve("postcss"));
@@ -34,7 +33,6 @@ test("bounded Studio validation rejects oversized arrays without collecting ever
 test("webpack URI resolution does not activate a percent-encoded scheme", () => {
   const uri = ajv("fast-uri");
   assert.equal(uri.resolve("https://example.test/a/", "b"), "https://example.test/a/b");
-  // The patched parser may reject the input or preserve the inert encoding.
   let normalized;
   try { normalized = uri.normalize("%6Aavascript:alert(1)"); } catch { return; }
   assert.doesNotMatch(normalized, /^javascript:/i);

@@ -1,4 +1,3 @@
-// Serves demo-app/ at http://localhost:4400 so the example guide has something to film. pnpm demo
 import { createServer } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { staticFile } from "./static-files.mjs";

@@ -1,4 +1,3 @@
-// Two beats with a lead-in, a gap between takes, and nonzero aligned word offsets.
 export function captionPlan(version = 1) {
   return { schema_version: 2, version, seconds: 12, beats: [
     { id: "a", start: 0, length: 6, vo_start: 0.5,

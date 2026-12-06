@@ -27,7 +27,6 @@ import zoom_check
 from edit_plan import FPS, plan, publication_plan, read, zoom_keys
 from render_artifacts import RenderArtifacts
 
-# Where Resolve Studio keeps its scripting module on macOS, Windows and Linux.
 sys.path.append("/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting/Modules")
 sys.path.append(os.path.expandvars(r"%PROGRAMDATA%\Blackmagic Design\DaVinci Resolve\Support\Developer\Scripting\Modules"))
 sys.path.append("/opt/resolve/Developer/Scripting/Modules")
@@ -45,8 +44,7 @@ PROJECT = CONFIG["resolve"]["project"]
 MUSIC = os.path.join(MEDIA, CONFIG["music"]["file"]) if CONFIG.get("music") else None
 MUSIC_DB = float(CONFIG.get("music", {}).get("db", -24))
 VOICE_DB = float(CONFIG["resolve"].get("voiceDb", -2))  # a mono take on a stereo track plays ~3 dB hot
-# brand.titleFont: the font for Resolve's Text+ titles when brand.font is a web font Resolve can't see (Resolve only
-# sees fonts installed on the machine; a missing one fails the render at the first title).
+# Resolve Text+ only sees machine-installed fonts; a missing web font fails the render.
 FONT = CONFIG.get("brand", {}).get("titleFont") or CONFIG.get("brand", {}).get("font", "Inter")
 
 
@@ -55,7 +53,7 @@ def _rgb(hex_color, fallback):
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
-PLATE = _rgb(CONFIG.get("brand", {}).get("text"), "#333333")  # lower-third plate: the brand's text colour
+PLATE = _rgb(CONFIG.get("brand", {}).get("text"), "#333333")
 
 
 def say(text):
@@ -93,7 +91,6 @@ def lower_third(comp, title_text, sub_text, frames):
     style(t1, title_text, "SemiBold", size1, y1, (1, 1, 1))
     t2 = comp.AddTool("TextPlus", 0, 2)
     style(t2, sub_text or "", "Regular", size2, y2, (0.86, 0.86, 0.88))
-    # Inter SemiBold runs about 0.62 x its size per character; the plate is the longer line plus 32 px each side.
     text_px = max(len(title_text) * size1, len(sub_text or "") * size2) * 1080 * 0.62
     wpx, hpx = text_px + 64, (150 if sub_text else 96)
     plate = comp.AddTool("Background", 0, 3)
@@ -242,8 +239,7 @@ def main():
     mp = project.GetMediaPool()
     root = mp.GetRootFolder()
     top = folder(mp, root, guide["title"])
-    # One bin per version: a re-voiced or re-rendered file keeps its name, and Resolve keeps a clip's length and
-    # frames from when it was first imported, so each version imports its own fresh copies.
+    # One bin per version because Resolve caches a clip's length/frames by path on first import.
     vbin = folder(mp, top, f"v{version}")
     bins = {k: folder(mp, vbin, k) for k in ("Screen", "Graphics", "Callouts", "Voice", "Titles")}
     music_bin = folder(mp, root, "Music")
@@ -303,7 +299,6 @@ def main():
     for mpi, frames, ti in title_items:
         append_one(mp, {"mediaPoolItem": mpi, "startFrame": 0, "endFrame": frames, "trackIndex": p["title_track"], "recordFrame": F(ti["start"]), "mediaType": 1}, f'title {ti["title"]}')
 
-    # The music bed runs under everything and a little past the last word; a second pass covers a long video.
     if music:
         total = p["seconds"] + 1.0
         bed = float(music.GetClipProperty("Duration") and _seconds(music.GetClipProperty("Duration"))) or 480.0

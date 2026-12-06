@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relay Desk</title>
-<!-- A small fictional support app to film the example guide against. All data is made up and lives in memory:
-     reload the page and it starts fresh, so every take films the same screen. -->
 <style>
   :root { --ink:#1f2330; --muted:#626777; --line:#e4e6ec; --bg:#f7f8fa; --accent:#4f46e5; --accent-soft:#eef0ff; --danger:#c2410c; --ok:#15803d; --r:10px; }
   * { box-sizing: border-box; }
@@ -234,7 +232,6 @@ function wire() {
     const options = document.createElement("div");
     options.id = "priority-options";
     options.className = "menu";
-    // This is a disclosure of ordinary buttons; Tab reaches each choice.
     options.innerHTML = ["any", "Urgent", "Normal", "Low"].map((p) => `<button data-p="${p}" aria-pressed="${(state.pri || "any") === p}">${p === "any" ? "Any priority" : p}</button>`).join("");
     pri.parentElement.append(options);
     pri.setAttribute("aria-expanded", "true");
@@ -295,7 +292,6 @@ function wire() {
     layer.innerHTML = `<dialog class="dialog" aria-labelledby="close-title" aria-describedby="close-description"><h3 id="close-title">Close this request?</h3><p id="close-description">${esc(r.customer)} won't be able to reply to it, and it can't be reopened.</p>
       <div class="row"><button class="btn" id="cancel" autofocus>Cancel</button><button class="btn primary" id="confirm">Close request</button></div></dialog>`;
     const dialog = layer.querySelector("dialog");
-    // Native modal supplies background inertness, focus containment, and Escape.
     dialog.onclose = () => { layer.innerHTML = ""; focus("close-request"); };
     document.getElementById("cancel").onclick = () => dialog.close();
     document.getElementById("confirm").onclick = () => {

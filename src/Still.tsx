@@ -2,17 +2,12 @@ import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, us
 import { fontFamily, T } from "./theme";
 
 export type StillProps = {
-  /** An image in public/ (graphics.mjs copies a beat's image there before rendering). */
   src: string;
-  /** Optional line under the image: what the viewer is looking at. */
   caption?: string;
-  /** How far the slow push-in goes by the end (1.0 = none). */
   zoom?: number;
-  /** Which part of the image stays in frame when it's cropped (CSS object-position), e.g. "center bottom". */
   position?: string;
 };
 
-/** A screenshot or photo, framed on the brand background, with a slow push-in and an optional caption. */
 export const Still: React.FC<StillProps> = ({ src, caption, zoom = 1.06, position = "top center" }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();

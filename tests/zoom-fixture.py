@@ -23,7 +23,7 @@ from edit_plan import EASE, FPS, plan, plan_zooms, zoom_keys
 
 WORDS = [{'text': 'one', 'start': 1.0, 'end': 1.2}, {'text': 'two', 'start': 2.5, 'end': 2.7}, {'text': 'three', 'start': 6.0, 'end': 6.2}]
 MARKS = {'button': {'x': 1200, 'y': 200, 'w': 240, 'h': 80}}
-PIVOT = (0.6875, 1 - 240 / 1080)  # the centre of MARKS['button'], as frame fractions with y counting up
+PIVOT = (0.6875, 1 - 240 / 1080)
 
 
 def ffmpeg(*args):
@@ -55,7 +55,7 @@ class PlanTests(unittest.TestCase):
         z = self.zooms([{'mark': 'button', 'at': 'one', 'until': 'two', 'scale': 1.6}])[0]
         self.assertEqual((z['mark'], z['scale'], z['start'], z['end']), ('button', 1.6, 1.5, 3.0))
         self.assertAlmostEqual(z['x'], PIVOT[0]); self.assertAlmostEqual(z['y'], PIVOT[1])
-        self.assertEqual(self.zooms([{'mark': 'button', 'at': 'one'}])[0]['end'], 8.7)  # no "until": to just before the beat ends
+        self.assertEqual(self.zooms([{'mark': 'button', 'at': 'one'}])[0]['end'], 8.7)
         self.assertEqual(self.zooms([{'mark': 'button', 'at': 'one'}])[0]['scale'], 1.5)
 
     def test_rejects_moves_that_would_render_as_something_else(self):
@@ -75,7 +75,6 @@ class PlanTests(unittest.TestCase):
             with self.subTest(label), self.assertRaises(ValueError) as raised:
                 self.zooms(zoom, beat, cap)
             self.assertIn('Beat s1', str(raised.exception))
-        # Far enough apart: the second ramp starts after the first has pulled back.
         self.assertEqual(len(self.zooms([ok, {'mark': 'button', 'at': 'three'}])), 2)
 
     def test_a_zoom_never_borrows_the_previous_beats_marks(self):
@@ -96,14 +95,12 @@ class PlanTests(unittest.TestCase):
         size, pivot = zoom_keys([{'x': .3, 'y': .7, 'scale': 1.5, 'start': 1.5, 'end': 3.0}, {'x': .6, 'y': .2, 'scale': 2, 'start': 5.0, 'end': 5.2}])
         self.assertEqual(size, [(0, 1.0), (45 - ease, 1.0), (45, 1.5), (90 - ease, 1.5), (90, 1.0), (150 - ease, 1.0), (150, 2), (150, 2), (156, 1.0)])
         self.assertEqual(pivot, [(45 - ease, (.3, .7)), (90, (.3, .7)), (150 - ease, (.6, .2)), (156, (.6, .2))])
-        # A zoom that begins inside the first 0.6 s starts its ramp at the clip's first frame, never before it.
         self.assertEqual(zoom_keys([{'x': .5, 'y': .5, 'scale': 1.5, 'start': 0.2, 'end': 2.0}])[0][:3], [(0, 1.0), (0, 1.0), (6, 1.5)])
 
     def test_check_frames_follow_the_beat_start_and_source_in_point(self):
         beat = {'id': 'b', 'picture': 'b.mp4', 'start': 2.0, 'from': 1.0, 'length': 4.0, 'zooms': [{'mark': 'm', 'x': .5, 'y': .5, 'scale': 1.5, 'start': 1.5, 'end': 3.0}]}
         got = [(c['phase'], c['frame'], c['source_frame'], c['zoomed']) for c in zoom_check.checks({'beats': [beat]})]
         self.assertEqual(got, [('start', 60 + 24, 30 + 24, False), ('hold', 60 + 58, 30 + 58, True), ('end', 60 + 93, 30 + 93, False)])
-        # A zoom that starts with the clip and runs to its end has no frames before or after it: only the hold is checked.
         beat['zooms'] = [{'mark': 'm', 'x': .5, 'y': .5, 'scale': 1.5, 'start': 0.3, 'end': 3.95}]
         self.assertEqual([c['phase'] for c in zoom_check.checks({'beats': [beat]})], ['hold'])
 
@@ -222,7 +219,7 @@ class BuildTests(unittest.TestCase):
     def assert_unpublished(self, version=1):
         self.assertFalse((self.renders / f'demo-guide-v{version}.plan.json').exists())
         self.assertFalse((self.renders / f'demo-guide-v{version}.mp4').exists())
-        self.assertTrue((self.renders / f'.demo-guide-v{version}.pending/demo-guide-v{version}.mp4').is_file())  # kept for inspection
+        self.assertTrue((self.renders / f'.demo-guide-v{version}.pending/demo-guide-v{version}.mp4').is_file())
 
     def test_builds_the_zoom_unlocked_with_keys_from_the_clips_first_frame(self):
         self.project.comp = Comp(render_start=7)

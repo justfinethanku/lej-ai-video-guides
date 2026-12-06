@@ -4,24 +4,16 @@ import { fontFamily, T, W, H } from "./theme";
 export type Box = { x: number; y: number; w: number; h: number };
 
 export type CalloutProps = {
-  /** Area to point at, in 1920x1080 frame pixels (capture.mjs writes these from the page's own element boxes). */
   box: Box;
-  /** What the area is, in a few words. */
   label: string;
-  /** Optional second line: what to do with it. */
   note?: string;
-  /** Where the label sits relative to the box. */
   side?: "top" | "bottom" | "left" | "right";
-  /** Dim the rest of the screen so the eye lands on the box. */
   dim?: boolean;
-  /** A still of the screen underneath. Set only when rendering an annotated still for the written guide; the video
-   *  version is transparent and sits on top of the screen recording in Resolve. */
   background?: string;
 };
 
 const PAD = 8;
 
-/** A highlight ring around one area of the screen with a short label next to it. Transparent everywhere else. */
 export const Callout: React.FC<CalloutProps> = ({ box, label, note, side = "bottom", dim = true, background }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -33,7 +25,6 @@ export const Callout: React.FC<CalloutProps> = ({ box, label, note, side = "bott
 
   const r = { x: box.x - PAD - grow, y: box.y - PAD - grow, w: box.w + 2 * (PAD + grow), h: box.h + 2 * (PAD + grow) };
 
-  // Label placement, kept inside the frame.
   const LW = Math.max(260, Math.min(620, Math.max(label.length, (note ?? "").length * 0.8) * 15 + 48));
   const gap = 18;
   let lx = r.x;

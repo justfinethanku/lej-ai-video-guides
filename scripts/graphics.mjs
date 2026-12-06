@@ -1,8 +1,3 @@
-// Motion graphics for one guide, rendered with Remotion (src/): the title card, the flow diagrams, and every callout.
-//   node scripts/graphics.mjs <slug> [beatId ...]
-// Needs voice.mjs (word timings) and capture.mjs (element boxes) first. Callouts render as ProRes 4444 with alpha, to
-// sit on V2 over the screen recording in Resolve; full-frame graphics render as ProRes 422. Everything is timed from
-// the narration, and graphics/manifest.json records where each piece goes inside its beat (resolve.py reads it).
 import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,14 +7,12 @@ export { calloutSpan, LEAD, TAIL } from "./timing.mjs";
 import { FPS, MEDIA, media, script, STUDIO } from "./paths.mjs";
 
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
-// A path in a script: absolute, ~/…, or relative to the media folder.
 const mediaPath = (p) => (p.startsWith("~/") ? join(process.env.HOME, p.slice(2)) : isAbsolute(p) ? p : join(MEDIA, p));
 const asOf = (d) => `As of ${new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [slug, ...only] = process.argv.slice(2);
   const guide = script(slug);
-  // Still graphics show an image file: copy each into public/.stills/ so the bundle can serve it.
   mkdirSync(join(STUDIO, "public", ".stills"), { recursive: true });
   for (const beat of guide.beats) {
     if (beat.graphic?.kind !== "Still") continue;
@@ -54,7 +47,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const entry = { seconds: +seconds.toFixed(3), overlays: [] };
 
     if (beat.media) {
-      // An existing video (a finished guide, a screen recording) placed as-is; resolve_build.py cuts it in.
       const file = mediaPath(beat.media.file);
       if (!existsSync(file)) throw new Error(`${beat.id}: media ${file} not found`);
       entry.media = { file, from: beat.media.from ?? 0 };
@@ -67,12 +59,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if (beat.graphic.kind === "Flow") {
         const cues = (beat.graphic.cues ?? []).map((w) => Math.round((LEAD + atSeconds(w, vo.words)) * FPS));
         props = { ...beat.graphic.props, cues, frames };
-        // A still of the finished diagram for the written guide.
         const composition = await selectComposition({ serveUrl, id: "Flow", inputProps: { ...props, still: true } });
         await renderStill({ serveUrl, composition, inputProps: { ...props, still: true }, output: media(slug, "stills", `${beat.id}-flow.png`), frame: 0, logLevel: "error" });
       }
       if (!props) {
-        // Any other composition registered in src/Root.tsx: its props from the script, plus the frame of each cue word.
         const cues = (beat.graphic.cues ?? []).map((w) => Math.round((LEAD + atSeconds(w, vo.words)) * FPS));
         props = { ...(beat.graphic.props ?? {}), cues, frames };
       }

@@ -18,8 +18,8 @@ import sys
 from edit_plan import EASE, FPS
 
 W, H = 320, 180
-FLAT = 0.75        # grey levels (of 255): below this spread the picture has too little detail to tell a zoom apart
-NEAR = (0.85, 1.15)  # the hold must match the written scale better than a scale 15% smaller or larger
+FLAT = 0.75
+NEAR = (0.85, 1.15)
 
 
 def _ffmpeg(args):
@@ -43,7 +43,7 @@ def source_views(video, frame, views):
     chains = [f"[0:v]split={len(views)}" + "".join(f"[s{i}]" for i in range(len(views)))]
     for i, (scale, x, y) in enumerate(views):
         chains.append(f"[s{i}]crop=iw/{scale}:ih/{scale}:{x}*(iw-iw/{scale}):{1 - y}*(ih-ih/{scale}),scale={W}:{H}:flags=area,setsar=1[c{i}]")
-    chains.append("".join(f"[c{i}]" for i in range(len(views))) + f"vstack=inputs={len(views)},format=gray")  # views always has two or more
+    chains.append("".join(f"[c{i}]" for i in range(len(views))) + f"vstack=inputs={len(views)},format=gray")
     raw = _ffmpeg(["-ss", _at(frame), "-i", os.fspath(video), "-frames:v", "1", "-filter_complex", ";".join(chains)])
     return [raw[i * W * H:(i + 1) * W * H] for i in range(len(views))]
 
@@ -78,7 +78,7 @@ def verify(video, p):
         if c["zoomed"]:
             views += [(max(1.0, s * k), c["x"], c["y"]) for k in NEAR if max(1.0, s * k) != 1.0]
             if abs(c["x"] - 0.5) + abs(c["y"] - 0.5) > 0.02:
-                views.append((s, 0.5, 0.5))  # the right size about the wrong point: the frame centre
+                views.append((s, 0.5, 0.5))
         got = render_frame(video, c["frame"])
         scores = [distance(got, view) for view in source_views(c["picture"], c["source_frame"], views)]
         best = min(range(len(views)), key=scores.__getitem__)

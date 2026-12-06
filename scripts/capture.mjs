@@ -1,16 +1,3 @@
-// Films each screen beat of a guide on the live site, in time with its voiceover.
-//   node scripts/capture.mjs <slug> [beatId ...]
-// Run voice.mjs first: every step's `at` is a word of the beat's narration, and the step lands on that word.
-// Beats run in order in one signed-in headless browser, so a beat with "continue": true starts where the last one
-// left the page. Each beat becomes <media>/<slug>/capture/<beat>.mp4 (2880x1620, the page drawn at 2x) plus a .json of
-// the element boxes ("marks") the callouts and zooms point at, in 1920x1080 frame pixels.
-//
-// "prep": [steps] run first, unfilmed and untimed (waiting for drafts to finish, opening a menu to film it open).
-// Step kinds (each may have "at": "<word>" | "<word>#2" | <seconds>):
-//   {"click": sel} {"hover": sel} {"move": sel} {"type": text, "into": sel} {"press": "Enter"}
-//   {"scroll": pixels, "over": sel?} {"wait": ms} {"waitFor": sel, "timeout": ms} {"waitGone": sel} {"goto": path}
-//   {"mark": name, "sel": sel} {"still": name, "sel": sel?, "pad": px?}
-// A sel is a Playwright selector (text=…, role=button[name="…"], css). The first match is used.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,9 +6,8 @@ import { CONFIG, media, script } from "./paths.mjs";
 
 import { atSeconds, LEAD, TAIL } from "./timing.mjs";
 export { atSeconds } from "./timing.mjs";
-const K = 1920 / VIEW.width; // CSS px -> 1080p frame px
+const K = 1920 / VIEW.width;
 
-// A drawn pointer that follows the real mouse, since screen capture does not include the system cursor.
 const CURSOR = `
 (() => {
   const install = () => {
@@ -75,7 +61,6 @@ async function box(page, sel) {
 async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   const vo = JSON.parse(readFileSync(media(slug, "vo", `${beat.id}.json`), "utf8"));
   const shot = beat.shot;
-  // A "continue" beat filmed on its own starts where the previous beat's last take ended.
   const start = shot.continue && fresh && prevUrl ? prevUrl : shot.url;
   if (start && (!shot.continue || fresh)) {
     await page.goto(/^https?:/.test(start) ? start : SITE + start, { waitUntil: "domcontentloaded" });
@@ -104,7 +89,6 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
     const at = timed ? atSeconds(step.at, vo.words) : null;
     const sel = step.click ?? step.hover ?? step.move ?? step.into;
     if (sel) {
-      // Arrive on the word: the glide starts a little before it.
       if (at !== null) await until(Math.max(0, at - 0.6));
       const b = await box(page, sel);
       markBox(step.name ?? sel, b);
@@ -117,7 +101,6 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
     } else {
       if (at !== null) await until(at);
       if (step.press) await page.keyboard.press(step.press);
-      // Typing with no "into" types wherever the caret already is (after a click and a key like ControlOrMeta+End).
       if (step.type) await page.keyboard.type(step.type, { delay: step.delay ?? 45 });
       if (step.scroll) {
         if (step.over) {
@@ -131,7 +114,6 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
         }
       }
       if (step.top) {
-        // Jump an element to the top of the view (offset px below the edge). Instant, so it belongs in "prep".
         await page.locator(step.top).first().evaluate((el, off) => { el.scrollIntoView({ block: "start" }); window.scrollBy(0, -off); }, step.offset ?? 16);
         await page.waitForTimeout(150);
       }
@@ -158,7 +140,6 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
     }
     events.push({ step: Object.keys(step)[0], at: step.at ?? null, t: +(Date.now() / 1000 - t0).toFixed(2) });
   };
-  // Unfilmed setup: waits (an AI draft finishing), clicks to reach a state, anything the viewer doesn't need to see.
   for (const step of shot.prep ?? []) await run(step, false);
   for (const k of Object.keys(marks)) delete marks[k];
   events.length = 0;
@@ -174,7 +155,6 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   cdp.off("Page.screencastFrame", onFrame);
   const tEnd = Date.now() / 1000;
 
-  // Frames arrive only when the page changes; hold each one until the next, and the last until the end.
   const list = [];
   const kept = frames.filter((f) => f.t >= t0 - 0.2).sort((a, b) => a.t - b.t);
   if (!kept.length && frames.length) kept.push({ ...frames[frames.length - 1], t: t0 });
@@ -200,7 +180,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const guide = script(slug);
   const { browser, context, page } = await openSite();
   await context.addInitScript(CURSOR.replace("__ACCENT__", CONFIG.brand?.accent ?? "#14a155"));
-  // So Copy buttons work while filming, as they do for a person.
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(SITE).origin }).catch(() => {});
   const cdp = await context.newCDPSession(page);
   const pos = { x: 720, y: 420 };
@@ -208,7 +187,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let prevFilmed = null;
   for (const [i, beat] of guide.beats.entries()) {
     if (!beat.shot) continue;
-    // Filming one "continue" beat alone: give it a "url" too, so it has a page to start from.
     if (only.length && !only.includes(beat.id)) continue;
     if (!existsSync(media(slug, "vo", `${beat.id}.json`))) {
       console.log(`${beat.id}  no voiceover yet; run voice.mjs first`);

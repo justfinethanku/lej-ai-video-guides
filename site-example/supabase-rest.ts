@@ -1,4 +1,3 @@
-// A minimal server-side PostgREST call with the service-role key. Server code only: never ship this key to a browser.
 export async function rest<T>(path: string): Promise<T> {
   const url = process.env.SUPABASE_URL?.trim();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();

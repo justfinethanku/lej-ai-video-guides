@@ -1,5 +1,3 @@
-// Read one Supabase TUS chunk at a time, including after a dropped PATCH's HEAD-resume.
-// This module has no machine config or credentials, so the transport can be exercised offline.
 import { open } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -19,7 +17,6 @@ export async function uploadResumable(path, file, type, { base, bucket, auth, fe
     const stat = await source.stat();
     if (!stat.isFile()) throw new Error(`resumable ${path}: source must be a regular file`);
     const size = stat.size;
-    // Preserve the publisher's existing replacement behavior.
     await fetchImpl(`${base}/storage/v1/object/${bucket}/${path}`, { method: "DELETE", headers: auth }).catch(() => null);
     const b64 = (s) => Buffer.from(s).toString("base64");
     const meta = `bucketName ${b64(bucket)},objectName ${b64(path)},contentType ${b64(type)},cacheControl ${b64("3600")}`;
@@ -37,7 +34,6 @@ export async function uploadResumable(path, file, type, { base, bucket, auth, fe
     let failures = 0;
     while (offset < size) {
       const length = Math.min(buffer.length, size - offset);
-      // Positioned reads let HEAD recovery seek to any acknowledged byte, including a partial chunk.
       let filled = 0;
       while (filled < length) {
         const { bytesRead } = await source.read(buffer, filled, length - filled, offset + filled);

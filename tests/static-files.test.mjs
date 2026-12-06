@@ -95,6 +95,5 @@ test("demo CLI starts without a config and binds only IPv4 loopback", async (t) 
   const response = await fetch(`http://127.0.0.1:${port}/`);
   assert.equal(response.status, 200);
   assert.match(await response.text(), /Relay Desk/);
-  // Connecting via IPv6 would succeed for the original wildcard listener.
   await assert.rejects(fetch(`http://[::1]:${port}/`));
 });

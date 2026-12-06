@@ -1,12 +1,3 @@
-// Publishes one guide: the rendered video, its poster, and the written guide's pictures and motion clips.
-//   node scripts/publish.mjs <slug> <version>
-// The written guide is content/<slug>.md. In it, ![alt](shot:<beat>) becomes a still from the finished video during
-// that beat (callouts included) and ![alt](loop:<beat>) becomes that beat as a short silent looping clip; both are
-// rewritten to asset:<slug>/v<version>/<file>, which the site resolves to a real link when it shows the guide.
-// Where it goes is guides.config.json "publish":
-//   {"type": "supabase", "envFile", "bucket", "table"}: private Storage bucket + one row per guide (see site-example/).
-//   {"type": "folder"}: <media>/<slug>/site/v<version>/ with the files, guide.json and body.md, for any site to serve.
-// Files land under <slug>/v<version>/, so an older version's files stay put until removed.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,7 +29,6 @@ if (SUPABASE) {
 async function upload(path, file, type) {
   const size = statSync(file).size;
   if (!SUPABASE) {
-    // Folder publish: <media>/<slug>/site/v<version>/<file>, same layout as the bucket.
     copyFileSync(file, media(path.split("/")[0], "site", ...path.split("/").slice(1)));
     console.log(`  ${path}  ${(size / 1e6).toFixed(1)} MB (folder)`);
     return;
@@ -48,7 +38,6 @@ async function upload(path, file, type) {
     console.log(`  ${path}  ${(size / 1e6).toFixed(1)} MB (resumable)`);
     return;
   }
-  // Storage drops a connection now and then; the upload replaces the object, so trying again is safe.
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(`${BASE}/storage/v1/object/${BUCKET}/${path}`, {
@@ -75,11 +64,9 @@ const guide = script(slug);
 const plan = JSON.parse(readFileSync(media(slug, "renders", `${slug}-guide-v${version}.plan.json`), "utf8"));
 const render = media(slug, "renders", `${slug}-guide-v${version}.mp4`);
 await verifyRender(plan, render, version);
-// Pre-caption plans publish without captions. Partial or invalid alignment still fails before any upload.
 const legacyNarration = plan.beats.every(beat => !Object.hasOwn(beat, "narration"));
 const captions = legacyNarration ? null : webVtt(plan);
 if (legacyNarration) console.warn("Legacy edit plan: publishing without captions; build a new cut version to include aligned narration.");
-// New plans carry the graphics metadata for this cut. Only older plans need the mutable manifest.
 let manifest;
 if (plan.beats.some((beat) => !beat.publish)) {
   console.warn("Legacy edit plan: still selection uses the current graphics manifest. Rebuild the cut with a new version to snapshot its metadata.");
@@ -91,15 +78,12 @@ const out = (name) => media(slug, "publish", `v${version}`, name);
 const captionName = `${slug}-guide-v${version}.vtt`;
 if (captions !== null) writeFileSync(out(captionName), captions);
 
-// The written guide's pictures: a still where the beat's first callout is fully up, else 60% of the way in.
 let body = readFileSync(join(CONTENT, `${slug}.md`), "utf8");
 const refs = [...body.matchAll(/\]\((shot|loop):([a-z0-9]+)\)/g)].map((m) => ({ kind: m[1], beat: m[2] }));
 for (const { kind, beat } of refs) {
   const b = beatAt[beat];
   if (!b) throw new Error(`${slug}.md refers to ${kind}:${beat}, which is not a beat in the video`);
   if (kind === "shot") {
-    // A graphic (title card, flow diagram) is fully drawn just before its fade-out; a screen beat is shown where its
-    // first callout is up, else 60% of the way in.
     const t = stillTime(b, b.publish ?? manifest?.[beat] ?? {});
     const file = out(`${beat}-shot.jpg`);
     ff("-ss", t.toFixed(2), "-i", render, "-frames:v", "1", "-vf", "scale=1600:-2", "-q:v", "3", file);
@@ -113,7 +97,6 @@ for (const { kind, beat } of refs) {
   }
 }
 
-// The video and its poster (the title card, fully drawn).
 const poster = out("poster.jpg");
 ff("-ss", "3", "-i", render, "-frames:v", "1", "-vf", "scale=1920:-2", "-q:v", "2", poster);
 await upload(`${dir}/poster.jpg`, poster, "image/jpeg");

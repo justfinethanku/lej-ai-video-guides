@@ -22,7 +22,7 @@ test("offline planner preserves clip layout, cue-driven titles/zooms and publica
   const { plan, saved } = await fixture(t);
   assert.deepEqual(plan.beats.map((b) => b.id), ["g1", "s1", "m1"]);
   near(plan.beats[1].start, 9.3);
-  near(plan.beats[1].length, 281 / 30); // floor screen capture to available frames
+  near(plan.beats[1].length, 281 / 30);
   near(plan.beats[2].start, 9.3 + 281 / 30);
   near(plan.beats[2].from, 2);
   near(plan.seconds, 9.3 * 2 + 281 / 30);
@@ -45,8 +45,6 @@ test("offline planner preserves clip layout, cue-driven titles/zooms and publica
   near(stillTime(saved.beats[2]), saved.beats[2].start + 5.58);
 });
 
-// Exercise the real publishing CLI in folder mode. ffmpeg is a recording stand-in here so the test checks
-// exact extraction requests and published artifacts without rendering, a browser, credentials or a remote write.
 async function publisher(t) {
   const f = await fixture(t);
   await mkdir(join(f.studio, "scripts"));
@@ -60,7 +58,6 @@ async function publisher(t) {
   await mkdir(bin);
   const log = join(f.studio, "ffmpeg.jsonl");
   await writeFile(join(bin, "ffmpeg"), `#!${process.execPath}\nimport fs from 'node:fs';\nconst args = process.argv.slice(2);\nfs.appendFileSync(process.env.FFMPEG_LOG, JSON.stringify(args)+'\\n');\nfs.writeFileSync(args.at(-1), 'synthetic image');\n`, { mode: 0o755 });
-  // The stand-in is ESM even though its extension is empty.
   await writeFile(join(bin, "package.json"), '{"type":"module"}');
   const invoke = () => spawnSync(process.execPath, [join(f.studio, "scripts/publish.mjs"), "demo", "1"], {
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FFMPEG_LOG: log }, encoding: "utf8",
@@ -113,7 +110,6 @@ test("legacy plans without narration publish without captions and retain manifes
   await assert.rejects(readFile(join(output, "demo-guide-v1.vtt")), { code: "ENOENT" });
 });
 
-
 test("schema 3 CLI verifies completed bytes before extraction or any publication", async (t) => {
   const f = await publisher(t);
   const { createHash } = await import("node:crypto");
@@ -137,7 +133,7 @@ test("schema 3 CLI verifies completed bytes before extraction or any publication
     await assert.rejects(readFile(join(f.media, "demo/site/v1/guide.json")), { code: "ENOENT" });
   }
   await writeFile(planPath, JSON.stringify(saved));
-  await writeFile(render, Buffer.alloc(bytes.length, 42)); // same-size replacement
+  await writeFile(render, Buffer.alloc(bytes.length, 42));
   assert.notEqual(f.invoke().status, 0);
   await assert.rejects(readFile(f.log), { code: "ENOENT" });
   await writeFile(render, bytes);
