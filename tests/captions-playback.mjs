@@ -1,5 +1,3 @@
-// Opt-in real decoding/playback check. Run: node tests/captions-playback.mjs <screenshot-directory>
-// Uses the kit's configured Playwright Chromium via openSite(); no app service or paid generation.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";

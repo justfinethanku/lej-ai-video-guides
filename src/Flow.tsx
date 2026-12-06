@@ -4,16 +4,12 @@ import { fontFamily, T, W } from "./theme";
 export type FlowStep = { title: string; text: string };
 
 export type FlowProps = {
-  /** One plain sentence above the steps: what this picture explains. */
   heading: string;
   steps: FlowStep[];
-  /** Frame each step appears on. Set from the narration's word timings so a step lands as it is said. */
   cues?: number[];
-  /** Render every step fully drawn (for the still in the written guide). */
   still?: boolean;
 };
 
-/** A left-to-right sequence of steps that appear one at a time, joined by arrows. White, text first, no decoration. */
 export const Flow: React.FC<FlowProps> = ({ heading, steps, cues, still }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -27,7 +23,6 @@ export const Flow: React.FC<FlowProps> = ({ heading, steps, cues, still }) => {
   const margin = 120;
   const arrow = 72;
   const colW = (W - 2 * margin - (n - 1) * arrow) / n;
-  // The step being described right now is black; earlier ones fade back so the eye follows the narration.
   const current = still ? -1 : steps.reduce((c, _, i) => (frame >= at(i) ? i : c), -1);
 
   return (

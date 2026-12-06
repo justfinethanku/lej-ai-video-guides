@@ -14,7 +14,6 @@ type Props = {
   writtenGuideId?: string;
 };
 
-// A refreshed signed URL or a different cut starts a separate media attempt.
 export default function GuideVideo(props: Props) {
   return <VideoAttempt key={JSON.stringify([props.src, props.captions])} {...props} />;
 }

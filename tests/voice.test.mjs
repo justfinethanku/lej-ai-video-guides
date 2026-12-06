@@ -5,8 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-// Run the actual voice CLI in a disposable studio. fetch is replaced before the CLI loads;
-// no request can reach ElevenLabs. Media tools record arguments and write synthetic bytes.
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), "guides-voice-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

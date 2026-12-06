@@ -23,14 +23,12 @@ async function fixture(t) {
   assert.equal(expected.status, 0, expected.stderr);
   const path = expected.stdout.trim();
   await mkdir(dirname(path), { recursive: true });
-  // The old doctor passed on a directory name in the default cache, even with no binary.
   await mkdir(join(dir, ".cache", "ms-playwright", "chromium-99999"), { recursive: true });
   return { dir, run, path };
 }
 
 test("discovery selects installed Playwright's executable in an isolated cache", async (t) => {
   const { dir, run, path } = await fixture(t);
-  // Decoy builds must not win by revision number or by a previously recognized layout.
   for (const revision of [1, 99999]) {
     const old = join(dir, "cache", `chromium-${revision}`, "chrome-linux");
     await mkdir(old, { recursive: true });

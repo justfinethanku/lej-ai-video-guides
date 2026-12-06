@@ -14,8 +14,6 @@ function demo(t) {
     beforeParse(window) {
       window.setInterval = fn => { intervals.set(++nextTimer, fn); return nextTimer; };
       window.clearInterval = id => intervals.delete(id);
-      // jsdom has no native modal behavior. Test the app's show/close contract;
-      // background inertness, Escape and native Tab containment need a browser.
       window.HTMLDialogElement.prototype.showModal = function () {
         this.setAttribute('open', ''); this.dataset.modalCalled = 'true';
         this.querySelector('[autofocus]')?.focus();
@@ -37,7 +35,7 @@ function demo(t) {
 test('request actions are native buttons and opening/closing preserves a useful focus target', t => {
   const { get, click, document } = demo(t);
   const opener = get('tr[data-id="r3"] .subj button');
-  assert.equal(opener.tagName, 'BUTTON'); // Enter/Space activation supplied by browser.
+  assert.equal(opener.tagName, 'BUTTON');
   opener.click();
   assert.equal(document.activeElement.id, 'request-title');
   assert.match(document.activeElement.textContent, /Charged twice/);

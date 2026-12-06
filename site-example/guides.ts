@@ -1,4 +1,3 @@
-// The Guides page (/guides, table `guides` from guides.sql): loading rows and signing videos, captions and pictures.
 import { rest } from "./supabase-rest";
 
 export type GuideRow = {
@@ -18,10 +17,8 @@ export type GuideRow = {
 export type Guide = GuideRow & { video: string | null; captions: string | null; poster: string | null; assets: Record<string, string> };
 
 const ASSET = /asset:([A-Za-z0-9/_.-]+)/g;
-// Long enough that a video paused over lunch still plays; the page is behind the sign-in.
 const SIGNED_FOR_SECONDS = 12 * 60 * 60;
 
-/** Every bucket path a guide needs signed: video, captions, poster, and each asset: reference in its text. */
 export function assetPaths(row: GuideRow): string[] {
   const paths = new Set<string>();
   if (row.video_path) paths.add(row.video_path);
@@ -31,18 +28,14 @@ export function assetPaths(row: GuideRow): string[] {
   return [...paths];
 }
 
-/** The link to show for a picture in a written guide: asset:<path> becomes its signed link (the Markdown keeps the
- *  short asset: form, because a signed link is too long for the Markdown parser to take as an image). */
 export function assetUrl(src: string, signed: Record<string, string>): string {
   return src.startsWith("asset:") ? signed[src.slice("asset:".length)] ?? "" : src;
 }
 
-/** True for a link to a video file (the written guide's motion loops), ignoring the signing query. */
 export function isVideo(src: string): boolean {
   return /\.(mp4|webm|mov)$/i.test(src.split("?")[0]);
 }
 
-/** "12 min" / "4 min 30 s" for the video's running time. */
 export function runningTime(seconds: number | null): string | null {
   if (!seconds || seconds < 1) return null;
   const m = Math.floor(seconds / 60);
@@ -51,13 +44,11 @@ export function runningTime(seconds: number | null): string | null {
   return s ? `${m} min ${s} s` : `${m} min`;
 }
 
-/** "Sep 28, 2026" from "2026-09-28", read as a calendar date. */
 export function asOfLabel(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-/** Signs many objects in bucket `guides` in one call. */
 async function signAll(paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!paths.length) return out;
@@ -80,7 +71,6 @@ async function signAll(paths: string[]): Promise<Map<string, string>> {
   return out;
 }
 
-/** The guides in page order, each with signed links for its video, captions, poster and pictures. */
 export async function loadGuides(): Promise<Guide[]> {
   const rows = await rest<GuideRow[]>(
     "guides?select=slug,position,title,summary,video_path,captions_path,poster_path,video_seconds,body_md,as_of,version&hidden=is.false&order=position",

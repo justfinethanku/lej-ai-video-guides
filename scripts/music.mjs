@@ -1,5 +1,3 @@
-// Generates the music bed that runs quietly under every guide, with ElevenLabs Music. pnpm music [seconds]
-// Writes <media>/<music.file> (the config's music.file). One bed per product is plenty; it loops under long videos.
 import { writeFileSync } from "node:fs";
 import { CONFIG, media } from "./paths.mjs";
 

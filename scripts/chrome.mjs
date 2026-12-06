@@ -1,5 +1,3 @@
-// Opens a separate Chrome profile with a debugging port, for filming apps that need a sign-in (session.from: "chrome").
-// Sign in to your app in the window that opens; filming reads that profile's cookies. pnpm chrome
 import { spawn } from "node:child_process";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";

@@ -15,8 +15,6 @@ import time
 
 
 def workload(kind, count):
-    # Dense input is a stress bound, not a claim that ordinary guides need this
-    # many simultaneous callouts. Sparse input checks normal long-guide cost.
     return [dict(file=f'{i}.mov', label=str(i), start=0 if kind == 'dense' else i,
                  length=1) for i in range(count)]
 
@@ -50,7 +48,6 @@ def measure(source, kind, count, trace=False):
     return dict(kind=kind, count=count, elapsed_ms=elapsed * 1000,
                 peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024,
                 python_line_events=events if trace else None,
-                # Include all returned metadata as well as assignments and title.
                 output_sha256=hashlib.sha256(json.dumps([scheduled, title], sort_keys=True).encode()).hexdigest())
 
 
@@ -74,8 +71,6 @@ def main():
                 result = subprocess.run([sys.executable, '-B', __file__, '--source', str(source),
                     '--child', kind, '--sizes', str(count)], check=True, capture_output=True, text=True, timeout=60)
                 print(json.dumps({**json.loads(result.stdout), 'repeat':repeat + 1, 'source':str(source)}), flush=True)
-    # Count actual Python line events separately; tracing overhead is excluded
-    # from timings. This is not a count of native heap comparisons or CPU work.
     for count in [256, 512, 1024]:
         print(json.dumps({**measure(source, 'dense', count, trace=True), 'trace_only':True}), flush=True)
 

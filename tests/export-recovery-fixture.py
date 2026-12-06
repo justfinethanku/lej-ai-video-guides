@@ -48,7 +48,6 @@ class ExportRecoveryTests(unittest.TestCase):
     def test_each_rejected_timeline_export_preserves_attempt_and_recovers_in_new_version(self):
         for failed_kind in [1, 2, 3, 4]:
             with self.subTest(kind=failed_kind):
-                # Each archive format fails in an independent media root/project.
                 case = ExportRecoveryTests()
                 case.setUp()
                 try:

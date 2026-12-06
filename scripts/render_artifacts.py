@@ -51,8 +51,7 @@ class RenderArtifacts:
         (self.pending / "job.json").write_text(json.dumps({"job": job}, indent=2))
         if not project.StartRendering([job], False):
             raise RuntimeError(f"Resolve did not start render job {job}; inspect {self.pending}")
-        # On KeyboardInterrupt or process death, leave the job/output alone. StopRendering
-        # is project-wide and could stop someone else's work; no final plan is exposed.
+        # On interrupt, never call StopRendering (project-wide and could stop other work).
         while project.IsRenderingInProgress():
             time.sleep(2)
         status = project.GetRenderJobStatus(job)
@@ -84,8 +83,7 @@ class RenderArtifacts:
             os.fsync(f.fileno())
         self._check_unused()
         if self.receipt["status"] == "complete":
-            # Exclusive links never overwrite an older artifact. The plan is the commit
-            # marker: a crash between links leaves an unpublishable video, not a false plan.
+            # Exclusive links never overwrite old artifacts; the plan file is the atomic commit marker.
             os.link(self.staged_video, self.video)
         os.link(staged_plan, self.plan)
         shutil.rmtree(self.pending)

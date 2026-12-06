@@ -2,17 +2,12 @@ import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, us
 import { BRAND, fontFamily, T } from "./theme";
 
 export type TitleCardProps = {
-  /** The page's name as the nav shows it: "Ask". */
   page: string;
-  /** What the page is for, one sentence. */
   purpose: string;
-  /** The video's chapters, so the viewer knows what's coming. */
   chapters: string[];
-  /** "As of Sep 28, 2026": guides are dated so a stale one is obvious. */
   asOf: string;
 };
 
-/** The opening card: logo (brand.logo, brand.wordmark in public/), page name, what it's for, and the chapters ahead. */
 export const TitleCard: React.FC<TitleCardProps> = ({ page, purpose, chapters, asOf }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();

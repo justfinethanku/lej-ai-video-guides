@@ -11,7 +11,7 @@ import os
 FPS = 30
 LEAD = 0.5
 LOWER_SECONDS = 4.5
-EASE = 0.6  # seconds a zoom takes to push in, and to pull back out
+EASE = 0.6
 
 
 def layout_overlays(overlays):
@@ -30,8 +30,7 @@ def layout_overlays(overlays):
         if o["start"] < 0 or frames < 1:
             raise ValueError(f'Callout {o["file"]}: requires a nonnegative start and at least one frame')
         intervals.append((start, start + frames, i))
-    # Release by end frame, then choose the lowest free track number. A single
-    # end-frame heap would change which track is reused when several are free.
+    # Release by end frame, then pick lowest free track; one end-frame heap changes reused track order.
     busy, free = [], []
     slots = 0
     for start, end, i in sorted(intervals, key=lambda span: (span[0], span[2])):
@@ -139,7 +138,6 @@ def plan(slug, studio, media):
             picture = os.path.join(media, slug, "capture", f"{beat['id']}.mp4")
             # The take runs a touch past the narration's tail; never ask for more frames than the file has.
             length = int(cap["seconds"] * FPS) / FPS
-        # Whole frames, so each clip butts against the next with no gap.
         length = round(length * FPS) / FPS
         zooms = plan_zooms(beat, cap, vo["words"], length)
         beats.append({"id": beat["id"], "picture": picture, "from": media_from, "start": t, "length": length, "zooms": zooms, "vo": os.path.join(media, slug, "vo", f"{beat['id']}.wav"), "vo_start": t + LEAD, "vo_seconds": vo["seconds"]})

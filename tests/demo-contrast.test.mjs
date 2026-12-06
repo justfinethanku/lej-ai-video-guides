@@ -14,13 +14,12 @@ function contrast(a, b) {
   return (high + 0.05) / (low + 0.05);
 }
 test('declared demo text and focus palettes meet their contrast thresholds', () => {
-  // These are the backgrounds used by normal, hover, selected rows and reply cards.
   for (const fg of [palette.ink, palette.muted]) {
     for (const bg of ['#ffffff', palette.bg, palette['accent-soft']]) {
       assert.ok(contrast(fg, bg) >= 4.5, `${fg} on ${bg}: ${contrast(fg, bg)}`);
     }
   }
-  assert.ok(contrast(palette.accent, '#ffffff') >= 4.5); // Primary button label, reversed pair.
+  assert.ok(contrast(palette.accent, '#ffffff') >= 4.5);
   assert.ok(contrast(palette.accent, palette['accent-soft']) >= 4.5);
   assert.ok(contrast(palette.danger, '#fff1e8') >= 4.5);
   for (const bg of ['#ffffff', palette.bg, palette['accent-soft']]) assert.ok(contrast(palette.accent, bg) >= 3);

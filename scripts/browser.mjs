@@ -1,11 +1,3 @@
-// A headless browser at filming size, signed in to the app if the config says how.
-//
-// session.from = "chrome": film an app that needs a sign-in. Start a separate Chrome profile with a debugging port
-//   (pnpm chrome, or: open -na "Google Chrome" --args --remote-debugging-port=9222 --user-data-dir="$HOME/.guides-chrome")
-//   and sign in to the app there once. Filming reads that profile's cookies for session.host over the port, keeps
-//   them in memory only, and films in its own headless window, so your Chrome is left alone and no password is typed.
-// session.from = "none": a public app or a local demo, no sign-in.
-// serveDir (optional): a folder of static files to film at the site URL without running a server (the demo uses it).
 import { chromium } from "playwright-core";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -13,11 +5,9 @@ import { CONFIG, STUDIO } from "./paths.mjs";
 import { staticFile } from "./static-files.mjs";
 
 export const SITE = process.env.GUIDES_SITE ?? CONFIG.site;
-// Laid out at viewport CSS px and drawn at `scale`, so frames are sharp at 1080p with room to zoom.
 export const VIEW = { width: CONFIG.viewport?.width ?? 1440, height: CONFIG.viewport?.height ?? 810 };
 export const SCALE = CONFIG.viewport?.scale ?? 2;
 
-/** Use the Chromium revision and cache location expected by the installed Playwright. */
 export function chromePath() {
   const path = chromium.executablePath();
   if (!existsSync(path)) throw new Error(`Chromium executable missing: ${path}. Run: pnpm exec playwright-core install chromium`);
@@ -38,12 +28,10 @@ async function sessionCookies(host) {
   return cookies;
 }
 
-/** A signed-in page at the filming size, plus the browser to close afterwards. */
 export async function openSite() {
   const from = CONFIG.session?.from ?? "none";
   let cookies = [];
   if (from === "chrome") {
-    // A local dev server that reads the same backend can reuse the production session (GUIDES_SITE=http://localhost:3000).
     const local = new URL(SITE).hostname === "localhost";
     const host = CONFIG.session.host ?? new URL(CONFIG.site).hostname;
     cookies = (await sessionCookies(host)).map((c) => (local ? { name: c.name, value: c.value, domain: "localhost", path: "/", httpOnly: c.httpOnly, secure: false, sameSite: "Lax" } : c));
@@ -51,8 +39,6 @@ export async function openSite() {
   const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--hide-scrollbars", "--force-color-profile=srgb"] });
   const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE, colorScheme: "light", timezoneId: CONFIG.timezone ?? "America/New_York", locale: "en-US" });
   if (cookies.length) await context.addCookies(cookies);
-  // serveDir: film a static folder (like demo-app/) at the site URL with no server running; the browser is handed
-  // the files directly.
   if (CONFIG.serveDir) {
     const root = join(STUDIO, CONFIG.serveDir);
     await context.route(`${new URL(SITE).origin}/**`, async (route) => {

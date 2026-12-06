@@ -1,8 +1,3 @@
-// Voiceover: one WAV per beat, with word timings, from ElevenLabs (voice, model and settings in guides.config.json).
-//   node scripts/voice.mjs <slug> [beatId ...]
-// Complete takes are reused when text, neighbouring context and voice/output settings match their saved hash.
-// The key comes from the environment variable named by voice.keyEnv
-// (default ELEVENLABS_API_KEY), which may also be set in a .env file next to the config.
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -12,13 +7,10 @@ import { CONFIG, media, script } from "./paths.mjs";
 const V = CONFIG.voice;
 export const VOICE = V.id;
 export const MODEL = V.model ?? "eleven_v4";
-// Steadier than the default: these are instructions, not a performance.
 export const SETTINGS = { stability: V.stability ?? 0.65, similarity_boost: V.similarity ?? 0.8 };
 const LUFS = V.lufs ?? -16;
 
-/** Plain gain (plus a safety limiter) so every take sits at voice.lufs (-16, the usual level for spoken web video). */
 export function level(wav) {
-  // ffmpeg prints the loudness summary on stderr.
   const measuredRun = spawnSync("ffmpeg", ["-hide_banner", "-i", wav, "-af", "ebur128=framelog=quiet", "-f", "null", "-"]);
   if (measuredRun.error) throw measuredRun.error;
   if (measuredRun.status !== 0) throw new Error("ffmpeg loudness measurement failed");
@@ -37,7 +29,6 @@ const key = () => {
   return process.env[name];
 };
 
-/** Words with start and end seconds, rebuilt from ElevenLabs' per-character alignment. */
 export function wordsFrom(alignment) {
   const words = [];
   let cur = null;
@@ -95,8 +86,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const audio = existsSync(wav) ? statSync(wav) : null;
     if (existsSync(meta) && audio?.isFile() && audio.size > 0 && JSON.parse(readFileSync(meta, "utf8")).hash === hash) continue;
     const out = await voice(beat, prev, next, apiKey);
-    // Finish conversion, leveling and metadata before replacing a successful take.
-    // The staging directory is on the same filesystem as the final WAV, and is removed on failure too.
+    // Stage on the same filesystem so replacing a previous take is atomic and cleans up on failure.
     const staging = mkdtempSync(join(dirname(wav), ".voice-"));
     try {
       const pcm = join(staging, "take.pcm");

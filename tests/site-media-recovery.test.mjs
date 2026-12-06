@@ -5,8 +5,6 @@ import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
 import { guide, pageElement } from './site-fixture.mjs';
 
-// Real React handlers and DOM. Media decoding/load and assistive technology are
-// deliberately not simulated: dispatch the browser's media events explicitly.
 async function fixture(t, guides = [guide], alreadyFailed = false) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/guides' });
   const saved = new Map();

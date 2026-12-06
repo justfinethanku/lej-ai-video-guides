@@ -5,7 +5,6 @@ import { Still, type StillProps } from "./Still";
 import { TitleCard, type TitleCardProps } from "./TitleCard";
 import { FPS, H, W } from "./theme";
 
-// Every composition takes its length from a `frames` prop, so render.mjs sets it from the narration it goes under.
 type Timed = { frames?: number };
 const len = ({ props }: { props: Timed }) => ({ durationInFrames: Math.max(1, Math.round(props.frames ?? 150)) });
 

@@ -21,7 +21,6 @@ export function captionCues(plan) {
     const words = narration.words.map(word => {
       if (!word || typeof word.text !== "string" || !word.text.trim() || /[\r\n]/.test(word.text)
           || !finite(word.start) || !finite(word.end)) bad("missing or non-finite aligned word text/start/end");
-      // Character alignment can contain zero-length words, tiny overlaps and take-tail overshoot.
       const begin = Math.min(Math.max(0, word.start, end), narration.seconds);
       end = Math.min(Math.max(word.end, begin + 0.001), narration.seconds);
       return { text: word.text.trim(), start: offset + begin, end: offset + end };
@@ -44,7 +43,6 @@ export function captionCues(plan) {
     previousEnd = words.at(-1).end;
   }
   return cues.map((cue, i) => ({ ...cue,
-    // Hold brief phrases for a second where space permits, without covering the next cue.
     end: Math.min(Math.max(cue.end, cue.start + 1), cues[i + 1]?.start ?? plan.seconds),
   }));
 }

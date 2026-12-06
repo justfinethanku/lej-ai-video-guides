@@ -1,4 +1,3 @@
-// Screenshots of pages at filming size, for planning shots: node scripts/look.mjs /mail /ask ...
 import { openSite, SITE } from "./browser.mjs";
 const { browser, page } = await openSite();
 for (const path of process.argv.slice(2)) {

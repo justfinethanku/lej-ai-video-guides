@@ -45,10 +45,8 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(title, 4)
 
     def test_allocation_uses_placed_frames_including_rounding_and_touching_edges(self):
-        # Disjoint in seconds; rounding the start and duration separately makes them share frame 1.
         after, _ = layout_overlays([overlay(.02, .02), overlay(.04, .04)])
         self.assertEqual([o['track'] for o in after], [2, 3])
-        # Overlap in seconds; the placed frame ranges only touch and can reuse V2.
         after, _ = layout_overlays([overlay(0, .04), overlay(.0334, .04)])
         self.assertEqual([o['track'] for o in after], [2, 2])
 
@@ -71,7 +69,6 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(title, peak + 2)
 
     def test_lowest_free_track_wins_even_when_higher_tracks_finish_first(self):
-        # At frame 90 both tracks are free; V2 ended later than V3 but must win.
         spans = [overlay(0, 3, 'low-long'), overlay(0, 1, 'high-short'),
                  overlay(3, 1, 'reuse-low'), overlay(3, 1, 'reuse-high')]
         after, title = layout_overlays(spans)
@@ -79,9 +76,6 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(title, 4)
 
     def test_complete_assignment_matches_prior_policy_on_unordered_frame_ranges(self):
-        # Retain the prior scan as a small independent compatibility oracle.
-        # Compare exact assignments, not just collision freedom: lowest free
-        # track and input-order tie breaking are observable editor behavior.
         rng = random.Random(5680)
         for case in range(200):
             spans = [overlay(rng.randrange(0, 80)/30, rng.randrange(1, 45)/30, str(i))

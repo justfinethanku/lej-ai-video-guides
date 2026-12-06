@@ -97,7 +97,6 @@ class RenderTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('fixture_resolve', self.source)
         module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {'DaVinciResolveScript': dvr}), patch.dict(os.environ, {}, clear=False):
-            # Do not inherit the operator's media override, if any.
             os.environ.pop('GUIDES_MEDIA', None)
             spec.loader.exec_module(module)
         module.plan = lambda *a: ({'title': 'Demo'}, {'beats': [], 'overlays': [], 'title_track': 4, 'titles': [], 'markers': [], 'seconds': 4})
@@ -115,10 +114,8 @@ class RenderTests(unittest.TestCase):
     def test_rejected_failed_cancelled_unknown_and_invalid_outputs_never_publish(self):
         for mode in ['format-rejected', 'settings-rejected', 'no-job', 'start-rejected', 'failed', 'cancelled', 'unknown', 'missing', 'empty', 'symlink', 'busy']:
             with self.subTest(mode=mode):
-                # Each test attempt owns its own temporary root/version.
                 with tempfile.TemporaryDirectory() as td:
                     previous = self.media; self.media = Path(td)
-                    # The module reads config on import, so update fixture config.
                     config = self.studio/'guides.config.json'
                     config.write_text(json.dumps({'media':td, 'resolve':{'project':'test'}}))
                     with self.assertRaises((RuntimeError, FileNotFoundError)): self.invoke(mode)

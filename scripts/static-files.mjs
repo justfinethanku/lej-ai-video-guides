@@ -1,5 +1,3 @@
-// Shared by the demo server and serveDir interception. Request URLs must stay inside the static root,
-// including after resolving symlinks; malformed URLs are responses, not uncaught exceptions.
 import { readFile, realpath } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 

@@ -18,8 +18,6 @@ export const guide = {
   body_md: '![Choose a priority](asset:choice.mp4)\n\n![Request list](asset:shot.png)\n\n![](asset:quiet.mp4)',
   assets: { 'choice.mp4': 'https://example.test/choice.mp4?token=synthetic', 'shot.png': 'https://example.test/shot.png', 'quiet.mp4': 'https://example.test/quiet.mp4' },
 };
-// Execute the real TSX with the real React/Markdown renderers. Stub only host-app
-// auth and data: no Next app, DB credentials, signed URLs or service calls needed.
 export async function pageElement(guides = [guide], userId = 'synthetic-user') {
   const module = { exports: {} };
   new Function('require', 'exports', 'module', compiled)(id => {

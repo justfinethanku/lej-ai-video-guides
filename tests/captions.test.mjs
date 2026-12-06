@@ -54,8 +54,8 @@ test("character-alignment quirks are clamped instead of requiring a rebuild", ()
   plan.beats = [plan.beats[0]];
   plan.beats[0].narration.words = [
     { text: "First.", start: 0, end: 1 },
-    { text: "Next.", start: 0.999, end: 2 }, // 1 ms overlap
-    { text: "Tail.", start: 3, end: 4.005 }, // 5 ms beyond the take
+    { text: "Next.", start: 0.999, end: 2 },
+    { text: "Tail.", start: 3, end: 4.005 },
   ];
   assert.deepEqual(captionCues(plan), [
     { text: "First.", start: 0.5, end: 1.5 },
@@ -63,7 +63,7 @@ test("character-alignment quirks are clamped instead of requiring a rebuild", ()
     { text: "Tail.", start: 3.5, end: 4.5 },
   ]);
   plan.beats[0].narration.words = [
-    { text: "x".repeat(42), start: 1, end: 1 }, // zero-length word
+    { text: "x".repeat(42), start: 1, end: 1 },
     { text: "Next.", start: 1, end: 3 },
   ];
   const cues = captionCues(plan);
@@ -82,7 +82,6 @@ async function publisher(t, supabase = false) {
   }
   await writeFile(join(root, "content/demo.json"), JSON.stringify({ title: "Demo", position: 1, summary: "Demo", asOf: "2026-11-07" }));
   await writeFile(join(root, "content/demo.md"), "Synthetic written guide");
-  // Fake credentials and intercepted fetch: this fixture cannot reach a real Supabase service.
   await writeFile(join(root, "supabase-fixture.txt"), "SUPABASE_URL=https://storage.invalid\nSUPABASE_SERVICE_ROLE_KEY=synthetic\n");
   await writeFile(join(root, "guides.config.json"), JSON.stringify({ media: join(root, "media"),
     publish: supabase ? { type: "supabase", envFile: "supabase-fixture.txt" } : { type: "folder" } }));

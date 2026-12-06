@@ -1,4 +1,3 @@
-// Separate upload process; local HTTP sink validates all bytes with SHA-256. No credentials or remote writes.
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { open, mkdtemp, rm } from 'node:fs/promises';
@@ -27,7 +26,7 @@ if (mode === 'worker') {
  console.log(JSON.stringify({elapsedMs:performance.now()-started, beforeRss:before.rss, peakRss:process.resourceUsage().maxRSS*1024, afterRss:after.rss, external:after.external}));
  process.exit(0);
 }
-const kind=mode; // baseline or patched
+const kind=mode;
 const dir=await mkdtemp(join(tmpdir(),'guides-upload-bench-'));
 let offset=0, length=0, hash, digest, patches=0;
 const server=createServer(async(req,res)=>{
