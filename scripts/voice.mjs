@@ -2,9 +2,10 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { CONFIG, media, script } from "./paths.mjs";
+import { CONFIG, media, script, isMain } from "./paths.mjs";
 
-const V = CONFIG.voice;
+const V = CONFIG.voice ?? {};
+export const ENGINE = V.engine ?? (V.id ? "elevenlabs" : "local");
 export const VOICE = V.id;
 export const MODEL = V.model ?? "eleven_v4";
 export const SETTINGS = { stability: V.stability ?? 0.65, similarity_boost: V.similarity ?? 0.8 };
@@ -20,7 +21,7 @@ export function level(wav) {
   const gain = (LUFS - Number(measured[1])).toFixed(2);
   const tmp = `${wav}.tmp.wav`;
   execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", wav, "-af", `volume=${gain}dB,alimiter=limit=0.89:level=false`, "-ar", "48000", tmp]);
-  execFileSync("mv", [tmp, wav]);
+  renameSync(tmp, wav);
 }
 
 const key = () => {
@@ -71,33 +72,64 @@ async function voice(beat, prev, next, apiKey) {
   return res.json();
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+async function elevenLabsTake(beat, prev, next, apiKey, staging, take) {
+  const out = await voice(beat, prev, next, apiKey);
+  const pcm = join(staging, "take.pcm");
+  writeFileSync(pcm, Buffer.from(out.audio_base64, "base64"));
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "s16le", "-ar", "48000", "-ac", "1", "-i", pcm, take]);
+  level(take);
+  return wordsFrom(out.alignment);
+}
+
+async function engine() {
+  if (ENGINE === "elevenlabs") {
+    const apiKey = key();
+    return { settings: { model: MODEL, voice: VOICE, settings: SETTINGS, lufs: LUFS }, take: (...args) => elevenLabsTake(args[0], args[1], args[2], apiKey, args[3], args[4]) };
+  }
+  if (ENGINE !== "local" && ENGINE !== "none") throw new Error(`voice.engine "${ENGINE}": use "local", "elevenlabs" or "none" (captions only)`);
+  const { localVoice, silentTake, wavBytes } = await import("./tts-local.mjs");
+  const options = { name: V.name ?? "af_heart", speed: V.speed ?? 1, pronounce: V.pronounce ?? {} };
+  let speak;
+  return {
+    settings: { engine: ENGINE, ...options, lufs: LUFS },
+    take: async (beat, prev, next, staging, take) => {
+      speak ??= ENGINE === "local" ? await localVoice(options) : (text) => silentTake(text, options);
+      const { samples, words } = await speak(beat.say);
+      if (ENGINE === "none") writeFileSync(take, wavBytes(samples));
+      else {
+        const raw = join(staging, "raw.wav");
+        writeFileSync(raw, wavBytes(samples));
+        execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", raw, "-ar", "48000", take]);
+        level(take);
+      }
+      return words;
+    },
+  };
+}
+
+if (isMain(import.meta.url)) {
   const [slug, ...only] = process.argv.slice(2);
   const guide = script(slug);
-  const apiKey = key();
+  const { settings, take: makeTake } = await engine();
   const spoken = guide.beats.filter((b) => b.say);
   for (const [i, beat] of spoken.entries()) {
     if (only.length && !only.includes(beat.id)) continue;
     const prev = spoken[i - 1]?.say;
     const next = spoken[i + 1]?.say;
-    const hash = createHash("sha1").update(JSON.stringify({ model: MODEL, voice: VOICE, settings: SETTINGS, lufs: LUFS, text: beat.say, prev, next })).digest("hex").slice(0, 12);
+    const context = ENGINE === "elevenlabs" ? { prev, next } : {};
+    const hash = createHash("sha1").update(JSON.stringify({ ...settings, text: beat.say, ...context })).digest("hex").slice(0, 12);
     const meta = media(slug, "vo", `${beat.id}.json`);
     const wav = media(slug, "vo", `${beat.id}.wav`);
     const audio = existsSync(wav) ? statSync(wav) : null;
     if (existsSync(meta) && audio?.isFile() && audio.size > 0 && JSON.parse(readFileSync(meta, "utf8")).hash === hash) continue;
-    const out = await voice(beat, prev, next, apiKey);
-    // Stage on the same filesystem so replacing a previous take is atomic and cleans up on failure.
     const staging = mkdtempSync(join(dirname(wav), ".voice-"));
     try {
-      const pcm = join(staging, "take.pcm");
       const take = join(staging, "take.wav");
       const metadata = join(staging, "take.json");
-      writeFileSync(pcm, Buffer.from(out.audio_base64, "base64"));
-      execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "s16le", "-ar", "48000", "-ac", "1", "-i", pcm, take]);
-      level(take);
+      const words = await makeTake(beat, prev, next, staging, take);
       const seconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", take]).toString());
       if (!Number.isFinite(seconds) || seconds <= 0) throw new Error(`${beat.id}: invalid audio duration`);
-      writeFileSync(metadata, JSON.stringify({ id: beat.id, hash, say: beat.say, seconds, words: wordsFrom(out.alignment) }, null, 2));
+      writeFileSync(metadata, JSON.stringify({ id: beat.id, hash, say: beat.say, seconds, words }, null, 2));
       renameSync(take, wav);
       renameSync(metadata, meta);
       console.log(`${beat.id}  ${seconds.toFixed(1)} s`);

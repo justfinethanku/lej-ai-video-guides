@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const STUDIO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const configPath = join(STUDIO, "guides.config.json");
@@ -29,3 +29,5 @@ export const media = (...parts) => {
 export const script = (slug) => JSON.parse(readFileSync(join(CONTENT, `${slug}.json`), "utf8"));
 
 export const FPS = 30;
+
+export const isMain = (url) => !!process.argv[1] && url === pathToFileURL(realpathSync(process.argv[1])).href;
