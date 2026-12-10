@@ -1,10 +1,12 @@
 {
   "name": "lej-ai-video-guides",
   "private": true,
-  "description": "Narrated video guides and written guides for your web app, filmed on the live app, voiced with ElevenLabs, with motion graphics and a real edit in DaVinci Resolve Studio.",
+  "description": "Narrated video guides and written guides for your web app, filmed on the live app, with motion graphics, a free local voice and an FFmpeg edit (DaVinci Resolve Studio optional).",
   "type": "module",
   "scripts": {
     "test": "node --test --test-concurrency=2 tests/*.test.mjs",
+    "first-video": "node scripts/make.mjs requests",
+    "make": "node scripts/make.mjs",
     "doctor": "node scripts/doctor.mjs",
     "demo": "node scripts/demo-server.mjs",
     "chrome": "node scripts/chrome.mjs",
@@ -13,6 +15,7 @@
     "voice": "node scripts/voice.mjs",
     "film": "node scripts/capture.mjs",
     "graphics": "node scripts/graphics.mjs",
+    "edit": "python3 scripts/ffmpeg_build.py",
     "cut": "python3 scripts/resolve_build.py",
     "publish": "node scripts/publish.mjs",
     "studio": "remotion studio src/index.ts"
@@ -22,6 +25,8 @@
     "@remotion/cli": "^4.0.529",
     "@remotion/google-fonts": "4.0.529",
     "@remotion/renderer": "4.0.529",
+    "cmu-pronouncing-dictionary": "3.0.0",
+    "onnxruntime-node": "1.30.0",
     "playwright-core": "^1.63.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
@@ -36,17 +41,11 @@
     "remark-gfm": "4.0.1",
     "typescript": "^7.0.2"
   },
-  "pnpm": {
-    "overrides": {
-      "source-map-js@<1.2.2": "1.2.2",
-      "fast-uri@>=3.0.0 <3.1.9": "3.1.9",
-      "zod@>=4.0.0 <4.6.6": "4.6.6"
-    },
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
-  },
   "version": "0.1.0",
   "license": "MIT",
-  "repository": "github:justfinethanku/lej-ai-video-guides"
+  "repository": "github:justfinethanku/lej-ai-video-guides",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=20"
+  }
 }
