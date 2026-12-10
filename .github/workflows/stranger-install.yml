@@ -51,6 +51,7 @@ jobs:
           npm test
           npx tsc --noEmit
       - name: Check the video
+        if: ${{ !cancelled() }}
         run: |
           video="$HOME/guide-videos/relay-desk/requests/renders/requests-guide-v1.mp4"
           ls -l "$(dirname "$video")"
