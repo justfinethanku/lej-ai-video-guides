@@ -20,12 +20,13 @@ first. Propose the page list and the chapter list for each guide yourself and le
 
 ## Steps
 1. **Set up the kit.** Clone this repo (or copy it into your project as `guides-studio/`: scripts belong in git, media does not).
-   Follow the [README](../README.md#make-your-first-video), then edit `guides.config.json`: product name, site URL,
+   Follow the [README](../README.md#make-your-first-video) through `npm run first-video`, which proves the whole path on
+   the bundled demo (it refuses once the config points elsewhere). Then edit `guides.config.json`: product name, site URL,
    how to sign in (`session.from: "chrome"` borrows a signed-in Chrome profile opened with `npm run chrome`; `"none"`
    for public pages; `serveDir` films a static folder with no server), media folder (outside git), brand colours, font
    and logo files (put the images in `public/`), and, only if wanted, `voice`, `music` and `publish`. If the kit lives
    inside your app's repo, exclude its folder from the app's build (tsconfig `exclude`, `.vercelignore` or equivalent).
-   `npm run doctor` checks tools and config; `npm run first-video` proves the whole path.
+   `npm run doctor` checks tools and config.
 
 2. **Map each page from its code.** For each page, read every file behind it and return: every
    screen and URL parameter; every control top to bottom with its exact on-screen label and what it does, including

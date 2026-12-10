@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const STUDIO = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -16,6 +16,8 @@ if (existsSync(envPath)) {
 }
 
 const home = (p) => p.replace(/^~(?=\/)/, process.env.HOME);
+
+export const DEMO = !!CONFIG.serveDir && resolve(join(STUDIO, CONFIG.serveDir)) === resolve(STUDIO, "demo-app");
 
 export const CONTENT = join(STUDIO, "content");
 export const MEDIA = home(process.env.GUIDES_MEDIA ?? CONFIG.media);

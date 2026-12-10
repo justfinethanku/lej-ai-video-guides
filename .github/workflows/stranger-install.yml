@@ -2,7 +2,7 @@ name: stranger-install
 
 on:
   push:
-    branches: [lab/stranger-install]
+    branches: [main, lab/stranger-install]
 
 permissions:
   contents: read

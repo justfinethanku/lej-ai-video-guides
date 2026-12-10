@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { activePortEndpoint, activePortFile, chromePath } from "./browser.mjs";
-import { CONFIG, MEDIA, STUDIO } from "./paths.mjs";
+import { CONFIG, DEMO, MEDIA, STUDIO } from "./paths.mjs";
 
 const results = [];
 const check = async (name, fn) => {
@@ -102,5 +102,5 @@ if ((CONFIG.session?.from ?? "none") === "chrome") {
 
 for (const [ok, name, detail] of results) console.log(`${ok ? "✓" : "✗"} ${name}${detail ? `  ${detail}` : ""}`);
 const failed = results.filter((r) => !r[0]).length;
-console.log(failed ? `\n${failed} to fix. Fix the ✗ lines, then run npm run doctor again.` : "\nReady. Next: npm run first-video");
+console.log(failed ? `\n${failed} to fix. Fix the ✗ lines, then run npm run doctor again.` : `\nReady. Next: npm run ${DEMO ? "first-video" : "make <page>"}`);
 process.exit(failed ? 1 : 0);

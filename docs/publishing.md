@@ -87,4 +87,4 @@ publisher, and loads the server-rendered example page with intercepted local ass
 Playwright's Chromium, checks English track discovery and selection, seeks around both narration offsets,
 plays across the second cue boundary, and saves `english-captions.png` with native captions visible. It removes its `caption-demo` media afterward.
 It needs no credentials, paid generation, app server, Resolve or GPU. Supabase upload and signing are tested
-with intercepted requests in `pnpm test`; this playback check does not contact a live backend.
+with intercepted requests in `npm test`; this playback check does not contact a live backend.

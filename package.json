@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test --test-concurrency=2 tests/*.test.mjs",
-    "first-video": "node scripts/make.mjs requests",
+    "first-video": "node scripts/make.mjs --demo",
     "make": "node scripts/make.mjs",
     "doctor": "node scripts/doctor.mjs",
     "demo": "node scripts/demo-server.mjs",

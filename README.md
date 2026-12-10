@@ -15,9 +15,9 @@ For each page of your app you get:
 - **Optionally, a real edit** in DaVinci Resolve Studio (paid): one timeline per page per version, every title,
   callout and clip on its own track, exported as DRT, FCPXML, OTIO and EDL.
 
-The whole thing is driven by one script file per page. Change a line, and that line and its spoken neighbours are
-re-voiced; refilm one beat, and only that beat is refilmed; rebuild, and the video and the written guide's pictures
-follow.
+The whole thing is driven by one script file per page. Change a line, and only that line is re-voiced (ElevenLabs also
+re-voices the lines next to it); refilm one beat, and only that beat is refilmed; rebuild, and the video and the written
+guide's pictures follow.
 
 ## Make your first video
 
@@ -31,6 +31,12 @@ macOS, with [Homebrew](https://brew.sh):
 ```bash
 brew install git ffmpeg node@22 python
 export PATH="$(brew --prefix node@22)/bin:$PATH"
+```
+
+That `export` lasts for this terminal only. To keep it for new ones (zsh, the macOS default):
+
+```bash
+echo "export PATH=\"$(brew --prefix node@22)/bin:\$PATH\"" >> ~/.zshrc
 ```
 
 Ubuntu 24.04:
@@ -58,10 +64,14 @@ npm run first-video
 ```
 
 This voices, films, draws and edits a two-minute guide to **Relay Desk**, the small made-up support app in
-`demo-app/`. The first run also downloads the voice model (about 330 MB) and Remotion's own headless browser. It ends
+`demo-app/`. Allow about 11 minutes: that is what it took on GitHub's Linux and macOS runners (on a 20-core ARM box,
+clone to finished video took 6.7 minutes). The first run also downloads the voice model (about 330 MB) and Remotion's
+own headless browser. It ends
 by printing where the video and its caption file are: `~/guide-videos/relay-desk/requests/renders/`.
 
 ## Your own app
+
+`npm run first-video` is for the demo only and refuses to run once the config points elsewhere.
 
 1. Edit `guides.config.json` (the first run creates it): `product`, `site` (your app's URL), `brand` colours and logo
    (put the image in `public/`), and `media` (the output folder). **Delete `serveDir`**, or filming keeps serving the

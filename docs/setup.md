@@ -69,12 +69,14 @@ The defaults need no credentials. For ElevenLabs, provide the variable named by 
 `ELEVENLABS_API_KEY`) in the environment or in a `.env` next to the config.
 
 Use an absolute path or `~/…` for `media`. `GUIDES_MEDIA` overrides it for Node stages and the Resolve builder;
-`GUIDES_SITE` overrides the Node filming URL. Put these overrides in the launching shell environment: the Python
-Resolve builder does not load `.env`. Keep the same media root for every stage in a run.
+`GUIDES_SITE` overrides the Node filming URL. The Node stages and the FFmpeg edit read them from `.env` too; the Python
+Resolve builder does not, so for it put them in the launching shell environment. Keep the same media root for every
+stage in a run.
 
 For your live app, remove `serveDir` from the example config. Otherwise the browser continues intercepting the
 configured site's requests and serving the local demo. Set `site`, and for cookie-based authentication set
-`session.from: "chrome"` and `session.host` to the app hostname. On a supported machine, `npm run chrome` opens the
+`session.from: "chrome"`. Cookies are taken for the site's hostname; set `session.host` only if the app keeps its
+session cookie on another one. On a supported machine, `npm run chrome` opens the
 separate profile in `~/.guides-chrome`; sign in there. Capture copies cookies in memory. It does not copy local
 storage or IndexedDB, so applications that store authentication only there need a different session integration.
 
@@ -85,7 +87,7 @@ that path.
 ## Platform limits
 
 `npm run first-video` is run from a fresh checkout on Ubuntu and macOS by
-[the workflow](../.github/workflows/stranger-install.yml) on pushes to `lab/stranger-install`. **Windows is untested
+[the workflow](../.github/workflows/stranger-install.yml) on pushes to `main` and `lab/stranger-install`. **Windows is untested
 and unsupported.** `npm run chrome` needs Google Chrome. Signing in through your own Chrome, DaVinci Resolve,
 ElevenLabs and Supabase uploads are not covered by that run.
 
@@ -103,7 +105,8 @@ ElevenLabs and Supabase uploads are not covered by that run.
   [Resolve recovery and rendering traps](resolve.md).
 - **A media stage fails:** retain the last successful output and rerun that stage with the same media root.
   `voice`, `film` and `graphics` accept beat IDs after the page slug to select beats. Film and graphics rebuild the
-  selected beats; narration skips complete matching takes. Use a new cut version after changing inputs so older
+  selected beats; narration skips complete matching takes. The edit stops if a beat's film or graphics are older than what
+  they were made from, and prints the commands to run. Use a new cut version after changing inputs so older
   timelines remain available. See [file contracts and version limits](architecture.md#render-plan-contract).
 - **Publishing fails:** fix the missing render, plan, written guide or output access, then rerun
   `npm run publish requests 1` (replace the page and version for your guide). Folder mode writes to

@@ -33,12 +33,13 @@ first. Propose the page list and the chapter list for each guide yourself and le
 
 <instructions>
 1. **Set up the kit.** Clone the kit, or copy it into the project repo as `guides-studio/` (scripts belong in git;
-   media does not). Follow the README's install commands, then copy `guides.config.example.json` to
-   `guides.config.json` and fill in: product name, site URL, how to sign in (`session.from: "chrome"` borrows the
+   media does not). Follow the README's install commands, then run `npm run first-video` to prove the machine works.
+   It films only the bundled demo, so run it before editing the config (it creates `guides.config.json`; it refuses
+   once the config points elsewhere). Then edit `guides.config.json`: product name, site URL, how to sign in
+   (`session.from: "chrome"` borrows the
    cookies of a Chrome profile opened with `npm run chrome`, or of a running Chrome through its `DevToolsActivePort`
    file; `"none"` for public pages), media folder (outside git), brand colours, font and logo (images in `public/`),
-   and, only if wanted, `voice`, `music` and `publish`. Delete `serveDir` for a live app. Run `npm run doctor`, then
-   `npm run first-video` to prove the machine works before writing anything. Exclude `guides-studio/` from the app's
+   and, only if wanted, `voice`, `music` and `publish`. Delete `serveDir` for a live app. Run `npm run doctor`. Exclude `guides-studio/` from the app's
    build (tsconfig `exclude`, `.vercelignore` or equivalent) and add `guides-studio/node_modules/` and
    `guides-studio/out/` to `.gitignore`.
    Film with the Playwright browser the kit installs, never the person's everyday Chrome, and leave no browser

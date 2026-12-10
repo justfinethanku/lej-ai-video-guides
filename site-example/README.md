@@ -42,7 +42,7 @@ alter table guides add column if not exists captions_path text;
 `guides.sql` includes the column for new installations.
 Allow anonymous CORS requests from the app origin to the signed video and caption URLs.
 
-`pnpm test` includes DOM interaction checks for the demo, server rendering of this page, and real React media-event
+`npm test` includes DOM interaction checks for the demo, server rendering of this page, and real React media-event
 handlers with synthetic guide data. Media events and reload outcomes are injected; no decoding or native playback
 is verified by those tests. The opt-in caption playback check described in
 [publishing](../docs/publishing.md#verify-caption-playback) decodes synthetic media in the kit's Chromium.

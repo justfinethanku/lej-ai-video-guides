@@ -46,11 +46,10 @@ The baseline extracts the original uploader from that pinned commit. The patched
 Both print JSON lines with input size, repetition, HTTP PATCH count, SHA-256, elapsed milliseconds and memory bytes.
 Temporary inputs and the HTTP listener are cleaned up when the parent completes.
 
-On the shared Spark, run both commands in one `build_slot.py` slot as described in the audit lane runbook.
 Run the functional and memory regressions with the normal suite:
 
 ```bash
-pnpm test
+npm test
 ```
 
 The measured boundary is the resumable transport. Remote Storage authorization, TLS, production bandwidth and the

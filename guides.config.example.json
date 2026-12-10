@@ -4,8 +4,7 @@
   "serveDir": "demo-app",
   "session": {
     "from": "none",
-    "cdpPort": 9222,
-    "host": "localhost"
+    "cdpPort": 9222
   },
   "viewport": {
     "width": 1440,
