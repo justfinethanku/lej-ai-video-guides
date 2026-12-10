@@ -13,19 +13,15 @@
     "scale": 2
   },
   "timezone": "America/New_York",
-  "media": "~/Movies/guides-production/relay-desk",
+  "media": "~/guide-videos/relay-desk",
   "voice": {
-    "id": "cgSgspJ2msm6clMCkdW9",
-    "model": "eleven_v4",
-    "stability": 0.65,
-    "similarity": 0.8,
+    "engine": "local",
+    "name": "af_heart",
+    "speed": 1,
     "lufs": -16,
-    "keyEnv": "ELEVENLABS_API_KEY"
+    "pronounce": {}
   },
-  "music": {
-    "file": "music/bed-v1.mp3",
-    "db": -24
-  },
+  "music": null,
   "brand": {
     "font": "Inter",
     "accent": "#4f46e5",
@@ -38,11 +34,11 @@
     "wordmark": null,
     "wordmarkHeight": 28
   },
+  "edit": {
+    "captions": true
+  },
   "resolve": {
     "project": "Relay Desk Guides",
     "voiceDb": -2
-  },
-  "publish": {
-    "type": "folder"
   }
 }
