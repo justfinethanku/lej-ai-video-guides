@@ -87,11 +87,11 @@ async function engine() {
     return { settings: { model: MODEL, voice: VOICE, settings: SETTINGS, lufs: LUFS }, take: (...args) => elevenLabsTake(args[0], args[1], args[2], apiKey, args[3], args[4]) };
   }
   if (ENGINE !== "local" && ENGINE !== "none") throw new Error(`voice.engine "${ENGINE}": use "local", "elevenlabs" or "none" (captions only)`);
-  const { localVoice, silentTake, wavBytes } = await import("./tts-local.mjs");
+  const { localVoice, silentTake, wavBytes, VERSION } = await import("./tts-local.mjs");
   const options = { name: V.name ?? "af_heart", speed: V.speed ?? 1, pronounce: V.pronounce ?? {} };
   let speak;
   return {
-    settings: { engine: ENGINE, ...options, lufs: LUFS },
+    settings: { engine: ENGINE, ...options, lufs: LUFS, ...(ENGINE === "local" && { version: VERSION }) },
     take: async (beat, prev, next, staging, take) => {
       speak ??= ENGINE === "local" ? await localVoice(options) : (text) => silentTake(text, options);
       const { samples, words } = await speak(beat.say);

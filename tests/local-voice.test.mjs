@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +29,19 @@ test("numbers, acronyms, compounds and unknown names are all spoken", () => {
   assert.equal(said("OpenTabs")[0], `${said("open")[0]} ${said("tabs")[0]}`);
   assert.deepEqual(phonemize("Zyxqv").unknown, ["Zyxqv"]);
   assert.ok(said("Zyxqv")[0].length > 3);
+});
+
+test("money and accented words are read as a person would say them", () => {
+  const read = (text) => said(text).join(" ");
+  assert.equal(read("$1.5M"), read("one point five million dollars"));
+  assert.equal(read("$500k"), read("five hundred thousand dollars"));
+  assert.equal(read("$1.5 million today"), read("one point five million dollars today"));
+  assert.equal(read("$1"), read("one dollar"));
+  assert.equal(read("$1.05"), read("one dollar five cents"));
+  assert.equal(read("$12.50"), read("twelve dollars fifty cents"));
+  assert.equal(read("$5 more"), read("five dollars more"));
+  assert.equal(read("café"), read("cafe"));
+  assert.deepEqual(phonemize("$2 billion café").words.map((w) => w.text), ["$2", "billion", "café"]);
 });
 
 test("a config pronunciation replaces the dictionary, as words or as IPA", () => {
@@ -106,4 +120,32 @@ test("the local voice's word times match the pauses in its own audio", { skip: c
   }
   assert.ok(Math.abs(quiet[0].to - words[0].start) < 0.15);
   assert.equal(wavBytes(samples).length, 44 + samples.length * 2);
+});
+
+test("a new local voice version voices saved lines again", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "guides-version-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const sub of ["scripts", "content", "media/demo/vo"]) await mkdir(join(root, sub), { recursive: true });
+  for (const name of ["voice.mjs", "paths.mjs"]) await copyFile(new URL(`../scripts/${name}`, import.meta.url), join(root, "scripts", name));
+  const stub = (version) => writeFile(join(root, "scripts/tts-local.mjs"), `export const VERSION = ${version};
+export const wavBytes = () => { const b = Buffer.alloc(4844); b.write("RIFF"); b.writeUInt32LE(4836, 4); b.write("WAVEfmt ", 8); [16, 0x00010001, 24000, 48000, 0x00100002].forEach((v, i) => b.writeUInt32LE(v, 16 + i * 4)); b.write("data", 36); b.writeUInt32LE(4800, 40); return b; };
+export const localVoice = async () => async () => ({ samples: [], words: [] });
+export const silentTake = () => ({ samples: [], words: [] });
+`);
+  await writeFile(join(root, "guides.config.json"), JSON.stringify({ media: join(root, "media") }));
+  await writeFile(join(root, "content/demo.json"), JSON.stringify({ beats: [{ id: "a", say: "Hello." }] }));
+  const meta = join(root, "media/demo/vo/a.json");
+  const old = createHash("sha1").update(JSON.stringify({ engine: "local", name: "af_heart", speed: 1, pronounce: {}, lufs: -16, text: "Hello." })).digest("hex").slice(0, 12);
+  await writeFile(meta, JSON.stringify({ hash: old }));
+  await writeFile(join(root, "media/demo/vo/a.wav"), "old take");
+  const voiced = async () => {
+    const r = spawnSync(process.execPath, [join(root, "scripts/voice.mjs"), "demo"], { encoding: "utf8", timeout: 60000 });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.startsWith("a ");
+  };
+  await stub(2);
+  assert.equal(await voiced(), true);
+  assert.equal(await voiced(), false);
+  await stub(3);
+  assert.equal(await voiced(), true);
 });

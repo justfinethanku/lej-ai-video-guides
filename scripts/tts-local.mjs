@@ -13,6 +13,7 @@ export const FILES = {
   "voices/af_heart.bin": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
   "voices/am_michael.bin": "1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1",
 };
+export const VERSION = 2;
 export const RATE = 24000;
 const HOP = 600;
 const MAX = 500;

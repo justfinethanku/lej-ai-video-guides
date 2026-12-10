@@ -61,9 +61,21 @@ function oneWord(word, unknown) {
   return spell(word);
 }
 
+const SCALES = { k: "thousand", m: "million", b: "billion", t: "trillion" };
+const AMOUNT = /\$(\d[\d,]*(?:\.\d+)?)([kmbt](?![a-z]))?/gi;
+const SCALE_WORD = /^(thousand|million|billion|trillion)\b/i;
+
+function money(_, amount, scale) {
+  if (scale) return `${amount} ${SCALES[scale.toLowerCase()]} dollars`;
+  const [whole, decimals] = amount.split(".");
+  if (decimals && decimals.length !== 2) return `${amount} dollars`;
+  const cents = Number(decimals ?? 0);
+  return `${whole} dollar${whole === "1" ? "" : "s"}${cents ? ` ${cents} cent${cents === 1 ? "" : "s"}` : ""}`;
+}
+
 function expand(core) {
   return core
-    .replace(/\$(\d[\d,]*)(\.\d\d)?/g, (_, d, c) => `${d} dollars${c && c !== ".00" ? ` ${c.slice(1)} cents` : ""}`)
+    .replace(AMOUNT, money)
     .replace(/(\d),(?=\d{3})/g, "$1")
     .replace(/%/g, " percent")
     .replace(/\b(\d{1,12})(st|nd|rd|th)\b/gi, (_, d) => ` ${ordinalWords(Number(d))} `)
@@ -81,17 +93,23 @@ const PUNCT = { ";": ";", ":": ":", ",": ",", ".": ".", "!": "!", "?": "?", "—
 
 export function phonemize(text, pronounce = {}) {
   const unknown = new Set();
-  const said = Object.fromEntries(Object.entries(pronounce).map(([k, v]) => [k.toLowerCase(), v]));
+  const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "");
+  const said = Object.fromEntries(Object.entries(pronounce).map(([k, v]) => [plain(k).toLowerCase(), v]));
   const written = text.split(/\s+/).filter(Boolean);
+  let owed = false;
   const words = written.map((token, i) => {
-    const clean = token.replace(/[‘’]/g, "'");
+    const clean = plain(token).replace(/[‘’]/g, "'");
     const after = [...(clean.match(/[^A-Za-z0-9%'$]+$/)?.[0] ?? "")].map((c) => PUNCT[c] ?? "").join("");
     const core = clean.replace(/^[^A-Za-z0-9$&+@]+|[^A-Za-z0-9%'&+@]+$/g, "");
     const custom = said[core.toLowerCase()];
     let phonemes;
     if (custom?.startsWith("/") && custom.endsWith("/")) phonemes = custom.slice(1, -1);
     else {
-      const parts = expand(custom ?? core);
+      const amount = core.match(/^\$(\d[\d,]*(?:\.\d+)?)$/);
+      const scaled = amount && SCALE_WORD.test(written[i + 1] ?? "");
+      const parts = expand(custom ?? (scaled ? amount[1] : core));
+      if (owed) parts.push("dollars");
+      owed = !!scaled && !custom;
       phonemes = parts.map((part) => {
         const low = part.toLowerCase();
         if (parts.length === 1 && Object.hasOwn(REDUCED, low) && !after && i < written.length - 1) {
