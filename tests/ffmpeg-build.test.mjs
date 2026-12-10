@@ -20,3 +20,9 @@ test("a fresh machine gets the pinned package manager and no surprise build scri
   assert.equal(config.music, null);
   assert.equal(config.publish, undefined);
 });
+
+test("every Remotion package is locked to one version", async () => {
+  const lock = await readFile(new URL("../pnpm-lock.yaml", import.meta.url), "utf8");
+  const versions = new Set([...lock.matchAll(/^  '?(?:remotion|@remotion\/[a-z0-9-]+)@(\d+\.\d+\.\d+)/gm)].map((m) => m[1]));
+  assert.deepEqual([...versions], ["4.0.529"]);
+});
