@@ -113,10 +113,40 @@ def word_time(at, words):
     raise ValueError(f'"{at}" is not said in this beat')
 
 
+def require_fresh(slug, beats, manifest, media):
+    """Stop when a beat's film or graphics were made before the files they come from were last written."""
+    film, draw = [], []
+    for beat in beats:
+        i = beat["id"]
+        voice = os.path.join(media, slug, "vo", f"{i}.json")
+        made_from = [voice]
+        refilm = False
+        if not beat.get("media") and not beat.get("graphic"):
+            take = os.path.join(media, slug, "capture", f"{i}.json")
+            refilm = os.path.getmtime(take) < os.path.getmtime(voice)
+            made_from.append(take)
+        entry = manifest.get(i)
+        redraw = refilm or entry is None
+        if entry is not None:
+            drawn = [o["file"] for o in entry["overlays"]] + ([entry["graphic"]] if entry.get("graphic") else [])
+            newest = max(map(os.path.getmtime, made_from))
+            redraw = redraw or any(os.path.isfile(f) and os.path.getmtime(f) < newest for f in drawn)
+            redraw = redraw or entry.get("voice") != read(voice).get("hash") and "voice" in entry
+        if refilm:
+            film.append(i)
+        if redraw:
+            draw.append(i)
+    steps = [f"npm run {step} {slug} {' '.join(ids)}" for step, ids in (("film", film), ("graphics", draw)) if ids]
+    if steps:
+        stale = " ".join(dict.fromkeys(film + draw))
+        raise SystemExit(f"Out of date since an earlier step ran again: beat {stale}. Run: {', then '.join(steps)}")
+
+
 def plan(slug, studio, media):
     """Where every piece goes, in seconds from the start of the video."""
     guide = read(os.path.join(studio, "content", f"{slug}.json"))
     manifest = read(os.path.join(media, slug, "graphics", "manifest.json"))
+    require_fresh(slug, guide["beats"], manifest, media)
     chapters = guide["chapters"]
     t = 0.0
     beats, overlays, titles, markers = [], [], [], []

@@ -7,6 +7,7 @@ Text is drawn by Remotion into transparent pictures, so FFmpeg needs no text fil
 """
 import json
 import os
+import re
 from datetime import datetime
 import shutil
 import subprocess
@@ -41,10 +42,8 @@ def ffmpeg(*args):
 def next_version(media, slug):
     renders = os.path.join(media, slug, "renders")
     names = os.listdir(renders) if os.path.isdir(renders) else []
-    version = 1
-    while any(n.lstrip(".").startswith(f"{slug}-guide-v{version}.") for n in names):
-        version += 1
-    return version
+    taken = re.compile(rf"\.?{re.escape(slug)}-guide-v(\d+)\.")
+    return 1 + max((int(m[1]) for m in map(taken.match, names) if m), default=0)
 
 
 def zoom_filter(zooms):
@@ -55,11 +54,13 @@ def zoom_filter(zooms):
     scale, xs, ys = [], [], []
     for z in zooms:
         a, b = int(z["start"] * FPS), int(z["end"] * FPS)
-        up = f"clip((on-{a - ease})/{ease},0,1)"
-        down = f"clip((on-{max(a, b - ease)})/{ease},0,1)"
+        out_from = max(a, b - ease)
+        n = "(on-1)"
+        up = f"clip(({n}-{a - ease})/{ease},0,1)"
+        down = f"clip(({n}-{out_from})/{max(1, b - out_from)},0,1)"
         smooth = lambda t: f"({t}*{t}*(3-2*{t}))"  # noqa: E731
         scale.append(f"{z['scale'] - 1}*({smooth(up)}-{smooth(down)})")
-        inside = f"between(on,{a - ease},{b})"
+        inside = f"between({n},{a - ease},{b})"
         xs.append(f"{z['x']}*{inside}")
         ys.append(f"{1 - z['y']}*{inside}")
     s = f"(1+{'+'.join(scale)})"
@@ -80,7 +81,8 @@ def segment(beat, overlays, titles, out):
     frames = int(round(beat["length"] * FPS))
     inputs = ["-ss", f"{beat['from']:.4f}", "-i", beat["picture"], "-i", beat["vo"]]
     chain = [f"fps={FPS}", "tpad=stop_mode=clone:stop=-1", f"trim=end_frame={frames}", "setpts=PTS-STARTPTS",
-             *zoom_filter(beat["zooms"]), "scale=1920:1080:flags=lanczos", "setsar=1", "format=yuv420p"]
+             *zoom_filter(beat["zooms"]), "scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos",
+             "pad=1920:1080:(ow-iw)/2:(oh-ih)/2", "setsar=1", "format=yuv420p"]
     graph = [f"[0:v]{','.join(chain)}[v0]"]
     last = "v0"
     for i, o in enumerate(overlays):
@@ -161,6 +163,16 @@ def assemble(work, segments, text, seconds, music, music_db, out):
            "-movflags", "+faststart", out)
 
 
+def media_root(config, studio=STUDIO, env=os.environ):
+    value = env.get("GUIDES_MEDIA")
+    dotenv = os.path.join(studio, ".env")
+    if not value and os.path.isfile(dotenv):
+        with open(dotenv, encoding="utf-8") as f:
+            found = re.search(r"^\s*GUIDES_MEDIA\s*=[ \t]*(.*?)\s*$", f.read(), re.M)
+        value = found and re.sub(r"""^["']|["']$""", "", found[1])
+    return os.path.expanduser(value or config["media"])
+
+
 def build(slug, version, config, media, studio=STUDIO):
     preflight()
     guide, p = plan(slug, studio, media)
@@ -212,7 +224,7 @@ def main():
     slug = sys.argv[1]
     with open(os.path.join(STUDIO, "guides.config.json"), encoding="utf-8") as f:
         config = json.load(f)
-    media = os.path.expanduser(os.environ.get("GUIDES_MEDIA", config["media"]))
+    media = media_root(config)
     version = int(sys.argv[2]) if len(sys.argv) > 2 else next_version(media, slug)
     video = build(slug, version, config, media)
     print(f"Video: {video}")

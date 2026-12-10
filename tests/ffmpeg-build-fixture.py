@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import ffmpeg_build as fb
 import zoom_check
+from edit_plan import plan
 
 
 def make(*args):
@@ -55,6 +56,61 @@ class Build(unittest.TestCase):
             fb.segment(flat, [], [], at("flat.mkv"))
             self.assertTrue([r for r in zoom_check.verify(at("flat.mkv"), {"beats": [beat]}) if not r["ok"]])
 
+    def test_a_short_zoom_pulls_back_by_its_end_and_media_keeps_its_shape(self):
+        with tempfile.TemporaryDirectory() as d:
+            at = lambda name: os.path.join(d, name)  # noqa: E731
+            make("-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30:duration=3", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "12", at("take.mp4"))
+            make("-f", "lavfi", "-i", "color=c=red:s=640x480:rate=30:duration=1", "-pix_fmt", "yuv420p", "-c:v", "libx264", at("square.mp4"))
+            make("-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-ar", "48000", at("vo.wav"))
+            zooms = [{"mark": "m", "x": 0.3, "y": 0.6, "scale": 1.6, "start": 1.0, "end": 1.2}]
+            beat = {"id": "a", "picture": at("take.mp4"), "from": 0.0, "start": 0.0, "length": 3.0, "zooms": zooms, "vo": at("vo.wav"), "vo_start": 0.5}
+            fb.segment(beat, [], [], at("seg.mkv"))
+            zoom_check.require(at("seg.mkv"), {"beats": [beat]})
+            square = dict(beat, picture=at("square.mp4"), length=1.0, zooms=[])
+            fb.segment(square, [], [], at("square.mkv"))
+            self.assertLess(pixel(at("square.mkv"), 0.5, 100, 540)[0], 40)
+            self.assertGreater(pixel(at("square.mkv"), 0.5, 960, 540)[0], 200)
+
+    def test_the_edit_refuses_films_and_graphics_older_than_what_they_came_from(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+
+            def put(name, value, when):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(value))
+                os.utime(path, (when, when))
+                return str(path)
+
+            put("content/g.json", {"chapters": [], "beats": [{"id": "s", "shot": {}}, {"id": "m", "media": {"file": "x.mp4"}}, {"id": "q", "shot": {}}]}, 1)
+            for i in ("s", "m", "q"):
+                put(f"g/vo/{i}.json", {"seconds": 2, "words": [], "hash": "one"}, 100)
+            put("g/capture/s.json", {"seconds": 3.3, "marks": {}}, 200)
+            put("g/capture/q.json", {"seconds": 3.3, "marks": {}}, 200)
+            ring = put("g/graphics/ring.mov", "", 300)
+            manifest = {
+                "s": {"seconds": 3.3, "overlays": [{"file": ring, "start": 0, "end": 1, "label": "x"}]},
+                "m": {"seconds": 3.3, "voice": "one", "media": {"file": "x.mp4"}, "overlays": []},
+                "q": {"seconds": 3.3, "overlays": []},
+            }
+            put("g/graphics/manifest.json", manifest, 300)
+            plan("g", d, d)
+
+            def refused():
+                with self.assertRaises(SystemExit) as stop:
+                    plan("g", d, d)
+                return str(stop.exception).split("Run: ")[1]
+
+            os.utime(root / "g/capture/s.json", (400, 400))
+            self.assertEqual(refused(), "npm run graphics g s")
+            os.utime(root / "g/vo/s.json", (500, 500))
+            self.assertEqual(refused(), "npm run film g s, then npm run graphics g s")
+            os.utime(root / "g/capture/s.json", (600, 600))
+            os.utime(ring, (700, 700))
+            plan("g", d, d)
+            put("g/vo/m.json", {"seconds": 4, "words": [], "hash": "two"}, 800)
+            self.assertEqual(refused(), "npm run graphics g m")
+
     def test_versions_captions_and_a_slim_ffmpeg(self):
         with tempfile.TemporaryDirectory() as d:
             renders = Path(d) / "g" / "renders"
@@ -63,6 +119,10 @@ class Build(unittest.TestCase):
             (renders / "g-guide-v1.mp4").touch()
             (renders / ".g-guide-v2.pending").mkdir()
             self.assertEqual(fb.next_version(d, "g"), 3)
+            (renders / "g-guide-v1.mp4").unlink()
+            (renders / "g-guide-v7.plan.json").touch()
+            (renders / "other-guide-v9.mp4").touch()
+            self.assertEqual(fb.next_version(d, "g"), 8)
             capture = Path(d) / "g" / "capture"
             capture.mkdir()
             (capture / "low.json").write_text(json.dumps({"marks": {"toast": {"x": 0, "y": 1000, "w": 10, "h": 40}}}))

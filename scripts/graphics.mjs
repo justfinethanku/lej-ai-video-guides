@@ -46,7 +46,7 @@ if (isMain(import.meta.url)) {
     if (only.length && !only.includes(beat.id)) continue;
     const vo = read(media(slug, "vo", `${beat.id}.json`));
     const seconds = LEAD + vo.seconds + TAIL;
-    const entry = { seconds: +seconds.toFixed(3), overlays: [] };
+    const entry = { seconds: +seconds.toFixed(3), voice: vo.hash, overlays: [] };
 
     if (beat.media) {
       const file = mediaPath(beat.media.file);

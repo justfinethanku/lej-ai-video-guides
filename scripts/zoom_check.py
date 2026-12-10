@@ -30,8 +30,8 @@ def _ffmpeg(args):
 
 
 def _at(frame):
-    # The middle of the frame, so rounding in the container's timestamps cannot land on a neighbour.
-    return f"{(frame + 0.5) / FPS:.4f}"
+    # A seek returns the first frame at or after it, so aim half a frame early.
+    return f"{max(0, frame - 0.5) / FPS:.4f}"
 
 
 def render_frame(video, frame):
