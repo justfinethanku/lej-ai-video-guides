@@ -73,24 +73,26 @@ test("HTTP demo stays alive after hostile requests and supports normal GET/HEAD"
   assert.equal((await get("/", { method: "HEAD", headers: { Host: "localhost:4400" } })).body, "");
 });
 
-test("demo CLI starts without a config and binds only IPv4 loopback", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "guides-cli-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  await mkdir(join(dir, "scripts"));
+test("demo CLI starts without a config, from a symlinked folder too, and binds only IPv4 loopback", async (t) => {
+  const tmp = await mkdtemp(join(tmpdir(), "guides-cli-"));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  const dir = join(tmp, "real");
+  await mkdir(join(dir, "scripts"), { recursive: true });
+  await symlink(dir, join(tmp, "link"), "junction");
   await mkdir(join(dir, "demo-app"));
   await writeFile(join(dir, "demo-app", "index.html"), "<h1>Relay Desk</h1>");
   for (const file of ["demo-server.mjs", "static-files.mjs"]) {
     await copyFile(new URL(`../scripts/${file}`, import.meta.url), join(dir, "scripts", file));
   }
-  const child = spawn(process.execPath, [join(dir, "scripts", "demo-server.mjs")], {
+  const child = spawn(process.execPath, [join(tmp, "link", "scripts", "demo-server.mjs")], {
     env: { ...process.env, PORT: "0" }, stdio: ["ignore", "pipe", "pipe"],
   });
+  const exited = once(child, "exit");
   t.after(async () => {
-    const exited = once(child, "exit");
     child.kill();
     await exited;
   });
-  const [output] = await once(child.stdout, "data");
+  const [output] = await Promise.race([once(child.stdout, "data"), exited.then(() => ["the server exited without listening"])]);
   const port = Number(output.toString().match(/localhost:(\d+)/)[1]);
   const response = await fetch(`http://127.0.0.1:${port}/`);
   assert.equal(response.status, 200);
