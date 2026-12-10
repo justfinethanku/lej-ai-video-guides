@@ -8,7 +8,7 @@ on screen by the exact label the app shows, says what it does, and says what can
 Length follows the page: a simple page runs four minutes, a workflow with a dozen decisions runs nine.
 
 Work in this order, because each step feeds the next: map the page from its code, write the script, voice it, film to
-the voice, draw the graphics from the film, cut in Resolve, publish, check. Film the live app with the person's real
+the voice, draw the graphics from the film, edit, check, and publish if wanted. Film the live app with the person's real
 data when they say so; otherwise film a demo account. Anything filming creates in the app (a record, a draft, a paid
 AI call) is agreed with the person first and cleaned up afterwards by its id.
 
@@ -20,21 +20,18 @@ first. Propose the page list and the chapter list for each guide yourself and le
 
 ## Steps
 1. **Set up the kit.** Clone this repo (or copy it into your project as `guides-studio/`: scripts belong in git, media does not).
-   Copy `guides.config.example.json` to `guides.config.json` and fill in: product name, site URL, how to sign in
-   (`session.from: "chrome"` borrows a signed-in Chrome profile opened with `pnpm run chrome`; `"none"` for public pages; `serveDir` films a static folder with no server),
-   production media folder (outside git), ElevenLabs voice id and model, brand colours, font and logo files (put the
-   images in `public/`), music bed file, Resolve project name, and where to publish (`"supabase"` or
-   `"folder"`). Run `pnpm install`. If the kit lives inside your app's repo, exclude its folder from the app's build (tsconfig
-   `exclude`, `.vercelignore` or equivalent).
-   Tools needed on the machine: ffmpeg, Playwright Chromium, DaVinci Resolve Studio with Preferences > System > General
-   > External scripting set to Local, and the ElevenLabs key in the process environment (an existing `.env` is also read). Use
-   [the setup checks](setup.md) before generation; `pnpm run doctor` does not launch a browser or render a video.
+   Follow the [README](../README.md#make-your-first-video), then edit `guides.config.json`: product name, site URL,
+   how to sign in (`session.from: "chrome"` borrows a signed-in Chrome profile opened with `npm run chrome`; `"none"`
+   for public pages; `serveDir` films a static folder with no server), media folder (outside git), brand colours, font
+   and logo files (put the images in `public/`), and, only if wanted, `voice`, `music` and `publish`. If the kit lives
+   inside your app's repo, exclude its folder from the app's build (tsconfig `exclude`, `.vercelignore` or equivalent).
+   `npm run doctor` checks tools and config; `npm run first-video` proves the whole path.
 
 2. **Map each page from its code.** For each page, read every file behind it and return: every
    screen and URL parameter; every control top to bottom with its exact on-screen label and what it does, including
    side effects (writes data, sends, calls AI, costs money, can't be undone); every status and empty state; the
    end-to-end task flow; what a user needs to know to use it safely; and anything unfinished or dev-only. Quote
-   UI strings with file:line. Then look at the live page (`pnpm run look /path`) to see what the data makes of
+   UI strings with file:line. Then look at the live page (`npm run look /path`) to see what the data makes of
    the layout.
 
 3. **Write the script** in `content/<page>.json` (format: [script-format.md](script-format.md)). Open with a title card and a
@@ -43,35 +40,32 @@ first. Propose the page list and the chapter list for each guide yourself and le
    third states a rule worth remembering ("8 seconds to undo"). Say what is irreversible and what costs money, in the
    beat where the viewer would press it.
 
-4. **Voice it.** `pnpm run voice <page>`. One WAV per beat with word timings, levelled to −16 LUFS; beats
-   with a nonempty WAV and unchanged text, spoken neighbours and voice/loudness settings are skipped. Older cache
-   hashes are refreshed once on the next voice run. Failed conversion leaves the last successful take in place.
-   Spot-check pronunciation of names and acronyms by transcribing a take with
-   ElevenLabs speech-to-text. Generate the music bed once per product (`pnpm run music`) and listen to it once.
+4. **Voice it.** `npm run voice <page>`. One WAV per beat with word timings, levelled to −16 LUFS; beats
+   with a nonempty WAV and unchanged text and voice settings are skipped (ElevenLabs also compares the neighbouring
+   lines). Failed conversion leaves the last successful take in place. The local voice prints each word it had to
+   spell out; add those to `voice.pronounce`.
 
-5. **Film it.** `pnpm run film <page>`. A headless browser at 2× films each beat on the live app in time
+5. **Film it.** `npm run film <page>`. A headless browser at 2× films each beat on the live app in time
    with its voice, with a drawn cursor, and records the box of every element the script points at. Read a frame from
    each take (`ffmpeg -ss <t> -i take.mp4 -frames:v 1`) and refilm any beat whose selector missed or whose page was
    still loading (put waits and warm-ups in the beat's `prep`, which runs before filming starts).
 
-6. **Draw the graphics.** `pnpm run graphics <page>`. Remotion renders the title card, flow diagrams and every
+6. **Draw the graphics.** `npm run graphics <page>`. Remotion renders the title card, flow diagrams and every
    callout (ProRes 4444 with transparency) in the brand's look, timed from the voice and placed from the recorded
    boxes.
 
-7. **Cut it in Resolve.** `pnpm run cut <page> <version>`. Builds the timeline, adds Text+ lower
-   thirds and chapter titles, chapter markers, zooms, voice and music, renders H.264 1080p, checks every zoom in the rendered video (a
-   missing zoom stops the build), exports the project
-   (`.drp`) and the cut (DRT, FCPXML, OTIO, EDL), and appends to the page's `EDIT-LOG.md`. How it works and the traps: [resolve.md](resolve.md).
-   Check the actual archive files as well as the render receipt; [recover missing archives](resolve-recovery.md)
-   without replacing a committed video or discarding an interrupted attempt.
+7. **Edit.** `npm run edit <page>` cuts the next version with FFmpeg and appends to the page's `EDIT-LOG.md`.
+   `npm run make <page>` runs steps 4 to 7 in one go. For an editable timeline in DaVinci Resolve Studio instead,
+   `npm run cut <page> <version>`: it adds Text+ titles and chapter markers, renders, exports the project and the
+   cut, and keeps a render receipt ([resolve.md](resolve.md); [recover missing archives](resolve-recovery.md)).
 
 8. **Write the written guide** in `content/<page>.md`: the same page as numbered steps at the moment of action, every
    control and trap from the map (including those the video skips), calm heads-ups as quotes next to what they're
    about. Illustrate with `![alt](shot:<beat>)` (a still from the finished video with its callout) and
    `![alt](loop:<beat>)` (that beat as a silent looping clip).
 
-9. **Publish.** `pnpm run publish <page> <version>`. Cuts the stills and clips from the render and publishes
-   the video, poster, pictures and written guide ([publishing.md](publishing.md), including a ready Guides page for
+9. **Publish, if wanted.** `npm run publish <page> <version>` cuts the stills and clips from the render and collects
+   the video, poster, pictures and written guide in a folder, or uploads them when `publish.type` is `"supabase"` ([publishing.md](publishing.md), including a ready Guides page for
    Next.js + Supabase in `site-example/`).
 
 10. **Check it** with [quality.md](quality.md): frames at every chapter, callouts on their targets, loudness, full
@@ -86,11 +80,10 @@ first. Propose the page list and the chapter list for each guide yourself and le
 
 ## What you end up with
 For each page: a published video (title card, flow diagram, chapters with titles and markers, callouts on every
-control named, lower thirds for the rules, voice at about −15 LUFS integrated over a quiet music bed) and a written
+control named, lower thirds for the rules, voice at about −16 LUFS, captions, and your music bed if you added one) and a written
 guide on the Guides page, collapsed under the video. In the project: `guides-studio/` with `guides.config.json` and
 `content/<page>.{json,md}`; a runbook; the CLAUDE.md rule. In the media folder: voice, captures, graphics, renders,
-timeline exports, `EDIT-LOG.md` per page, Resolve project exports. In Resolve: one project with one timeline per page
-per version. A short report to the person: what's live with lengths, what filming created and how it was cleaned up,
+`EDIT-LOG.md` per page, and (with Resolve) timeline and project exports. A short report to the person: what's live with lengths, what filming created and how it was cleaned up,
 anything the mapping found that the app gets wrong, and anything that went wrong on the way.
 
 
