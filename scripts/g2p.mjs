@@ -20,6 +20,9 @@ export function numberWords(n) {
   }
 }
 
+const ORDINAL = { one: "first", two: "second", three: "third", five: "fifth", eight: "eighth", nine: "ninth", twelve: "twelfth" };
+export const ordinalWords = (n) => numberWords(n).replace(/[a-z]+$/, (w) => ORDINAL[w] ?? (w.endsWith("y") ? `${w.slice(0, -1)}ieth` : `${w}th`));
+
 function ipa(arpa) {
   const list = arpa.split(" ").map((p) => ({ base: p.replace(/\d/, ""), stress: /\d/.exec(p)?.[0] }));
   return list.map(({ base, stress }, i) => {
@@ -63,6 +66,7 @@ function expand(core) {
     .replace(/\$(\d[\d,]*)(\.\d\d)?/g, (_, d, c) => `${d} dollars${c && c !== ".00" ? ` ${c.slice(1)} cents` : ""}`)
     .replace(/(\d),(?=\d{3})/g, "$1")
     .replace(/%/g, " percent")
+    .replace(/\b(\d{1,12})(st|nd|rd|th)\b/gi, (_, d) => ` ${ordinalWords(Number(d))} `)
     .replace(/&/g, " and ")
     .replace(/\+/g, " plus ")
     .replace(/@/g, " at ")

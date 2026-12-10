@@ -22,6 +22,8 @@ test("words keep their written form and punctuation, and get phonemes", () => {
 test("numbers, acronyms, compounds and unknown names are all spoken", () => {
   assert.equal(numberWords(1205), "one thousand two hundred five");
   assert.equal(said("5 days")[0], said("five days")[0]);
+  assert.equal(said("1st")[0], said("first")[0]);
+  assert.equal(said("20th")[0], said("twentieth")[0]);
   assert.equal(said("API")[0], "ˈApˈiˈI");
   assert.equal(said("OpenTabs")[0], `${said("open")[0]} ${said("tabs")[0]}`);
   assert.deepEqual(phonemize("Zyxqv").unknown, ["Zyxqv"]);
