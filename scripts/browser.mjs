@@ -1,5 +1,6 @@
 import { chromium } from "playwright-core";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { CONFIG, STUDIO } from "./paths.mjs";
 import { staticFile } from "./static-files.mjs";
@@ -10,17 +11,32 @@ export const SCALE = CONFIG.viewport?.scale ?? 2;
 
 export function chromePath() {
   const path = chromium.executablePath();
-  if (!existsSync(path)) throw new Error(`Chromium executable missing: ${path}. Run: pnpm exec playwright-core install chromium`);
+  if (!existsSync(path)) throw new Error(`Chromium executable missing: ${path}. Run: npx playwright-core install chromium`);
   return path;
+}
+
+export function activePortFile(env = process.env, platform = process.platform, home = homedir()) {
+  if (env.CHROME_DEVTOOLS_ACTIVE_PORT_FILE) return env.CHROME_DEVTOOLS_ACTIVE_PORT_FILE;
+  const profile = platform === "darwin" ? "Library/Application Support/Google/Chrome" : ".config/google-chrome";
+  return join(home, profile, "DevToolsActivePort");
+}
+
+export function activePortEndpoint(file) {
+  const [port, path] = readFileSync(file, "utf8").trim().split(/\r?\n/);
+  if (!port || !path) throw new Error(`${file} does not name a debugging port`);
+  return `ws://127.0.0.1:${port}${path}`;
 }
 
 async function sessionCookies(host) {
   const port = CONFIG.session?.cdpPort ?? 9222;
   let chrome;
   try {
-    chrome = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+    const byFile = () => chromium.connectOverCDP(activePortEndpoint(activePortFile()));
+    chrome = process.env.CHROME_DEVTOOLS_ACTIVE_PORT_FILE
+      ? await byFile()
+      : await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(byFile);
   } catch {
-    throw new Error(`No Chrome with a debugging port on ${port}. Run: pnpm chrome, then sign in to ${host} in that window.`);
+    throw new Error(`No Chrome on port ${port} or in ${activePortFile()}. Run: npm run chrome (or turn on chrome://inspect/#remote-debugging), then sign in to ${host}.`);
   }
   const cookies = (await chrome.contexts()[0].cookies()).filter((c) => c.domain.replace(/^\./, "") === host);
   await chrome.close(); // disconnects only; your Chrome keeps running

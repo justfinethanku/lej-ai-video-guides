@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openSite, SITE, VIEW } from "./browser.mjs";
-import { CONFIG, media, script } from "./paths.mjs";
+import { CONFIG, media, script, isMain } from "./paths.mjs";
 
 import { atSeconds, LEAD, TAIL } from "./timing.mjs";
 export { atSeconds } from "./timing.mjs";
@@ -56,6 +56,16 @@ async function box(page, sel) {
   await loc.waitFor({ state: "visible", timeout: 15000 });
   await loc.scrollIntoViewIfNeeded();
   return loc.boundingBox();
+}
+
+const BEAT_DEADLINE = 420000;
+
+export function withDeadline(work, ms) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`filming did not finish in ${ms / 1000} s; the browser may have been closed or run out of memory`)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
@@ -175,36 +185,39 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   console.log(`${beat.id}  ${seconds.toFixed(1)} s  ${kept.length} frames  marks: ${Object.keys(marks).join(", ") || "-"}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [slug, ...only] = process.argv.slice(2);
   const guide = script(slug);
   const { browser, context, page } = await openSite();
-  await context.addInitScript(CURSOR.replace("__ACCENT__", CONFIG.brand?.accent ?? "#14a155"));
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(SITE).origin }).catch(() => {});
-  const cdp = await context.newCDPSession(page);
-  const pos = { x: 720, y: 420 };
   let failed = false;
-  let prevFilmed = null;
-  for (const [i, beat] of guide.beats.entries()) {
-    if (!beat.shot) continue;
-    if (only.length && !only.includes(beat.id)) continue;
-    if (!existsSync(media(slug, "vo", `${beat.id}.json`))) {
-      console.log(`${beat.id}  no voiceover yet; run voice.mjs first`);
-      continue;
+  try {
+    await context.addInitScript(CURSOR.replace("__ACCENT__", CONFIG.brand?.accent ?? "#14a155"));
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(SITE).origin }).catch(() => {});
+    const cdp = await context.newCDPSession(page);
+    const pos = { x: 720, y: 420 };
+    let prevFilmed = null;
+    for (const [i, beat] of guide.beats.entries()) {
+      if (!beat.shot) continue;
+      if (only.length && !only.includes(beat.id)) continue;
+      if (!existsSync(media(slug, "vo", `${beat.id}.json`))) {
+        console.log(`${beat.id}  no voiceover yet; run voice.mjs first`);
+        continue;
+      }
+      try {
+        const prevShot = guide.beats.slice(0, i).reverse().find((b) => b.shot);
+        const prevJson = prevShot && media(slug, "capture", `${prevShot.id}.json`);
+        const prevUrl = prevJson && existsSync(prevJson) ? JSON.parse(readFileSync(prevJson, "utf8")).url : null;
+        await withDeadline(filmBeat(page, cdp, slug, beat, pos, !prevShot || prevFilmed !== prevShot.id, prevUrl), BEAT_DEADLINE);
+        prevFilmed = beat.id;
+      } catch (e) {
+        failed = true;
+        console.log(`${beat.id}  FAILED: ${e.message.split("\n")[0]}`);
+        await page.screenshot({ path: media(slug, "capture", `${beat.id}.error.png`) }).catch(() => {});
+        await cdp.send("Page.stopScreencast").catch(() => {});
+      }
     }
-    try {
-      const prevShot = guide.beats.slice(0, i).reverse().find((b) => b.shot);
-      const prevJson = prevShot && media(slug, "capture", `${prevShot.id}.json`);
-      const prevUrl = prevJson && existsSync(prevJson) ? JSON.parse(readFileSync(prevJson, "utf8")).url : null;
-      await filmBeat(page, cdp, slug, beat, pos, !prevShot || prevFilmed !== prevShot.id, prevUrl);
-      prevFilmed = beat.id;
-    } catch (e) {
-      failed = true;
-      console.log(`${beat.id}  FAILED: ${e.message.split("\n")[0]}`);
-      await page.screenshot({ path: media(slug, "capture", `${beat.id}.error.png`) }).catch(() => {});
-      await cdp.send("Page.stopScreencast").catch(() => {});
-    }
+  } finally {
+    await browser.close();
   }
-  await browser.close();
   process.exit(failed ? 1 : 0);
 }
