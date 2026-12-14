@@ -1,6 +1,18 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+export function isMain(moduleUrl) {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const file = fileURLToPath(moduleUrl);
+  if (entry === file) return true;
+  try {
+    return realpathSync(entry) === realpathSync(file);
+  } catch {
+    return false;
+  }
+}
 
 export const STUDIO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const configPath = join(STUDIO, "guides.config.json");
