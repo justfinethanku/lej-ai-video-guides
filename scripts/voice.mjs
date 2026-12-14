@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { CONFIG, media, script } from "./paths.mjs";
+import { CONFIG, isMain, media, script } from "./paths.mjs";
 
 const V = CONFIG.voice;
 export const VOICE = V.id;
@@ -71,7 +71,7 @@ async function voice(beat, prev, next, apiKey) {
   return res.json();
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [slug, ...only] = process.argv.slice(2);
   const guide = script(slug);
   const apiKey = key();

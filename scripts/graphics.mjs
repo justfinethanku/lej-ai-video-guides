@@ -4,13 +4,13 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { basename, isAbsolute, join } from "node:path";
 import { atSeconds, calloutSpan, LEAD, TAIL } from "./timing.mjs";
 export { calloutSpan, LEAD, TAIL } from "./timing.mjs";
-import { FPS, MEDIA, media, script, STUDIO } from "./paths.mjs";
+import { FPS, MEDIA, isMain, media, script, STUDIO } from "./paths.mjs";
 
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
 const mediaPath = (p) => (p.startsWith("~/") ? join(process.env.HOME, p.slice(2)) : isAbsolute(p) ? p : join(MEDIA, p));
 const asOf = (d) => `As of ${new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [slug, ...only] = process.argv.slice(2);
   const guide = script(slug);
   mkdirSync(join(STUDIO, "public", ".stills"), { recursive: true });

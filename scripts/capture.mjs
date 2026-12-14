@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openSite, SITE, VIEW } from "./browser.mjs";
-import { CONFIG, media, script } from "./paths.mjs";
+import { CONFIG, isMain, media, script } from "./paths.mjs";
 
 import { atSeconds, LEAD, TAIL } from "./timing.mjs";
 export { atSeconds } from "./timing.mjs";
@@ -175,7 +175,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   console.log(`${beat.id}  ${seconds.toFixed(1)} s  ${kept.length} frames  marks: ${Object.keys(marks).join(", ") || "-"}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [slug, ...only] = process.argv.slice(2);
   const guide = script(slug);
   const { browser, context, page } = await openSite();
