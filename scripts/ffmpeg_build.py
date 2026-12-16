@@ -73,7 +73,13 @@ def zoom_filter(zooms):
     return [f"perspective={options}:sense=source:eval=frame:interpolation=cubic"]
 
 
-def segment(beat, overlays, titles, out):
+def framing(frame):
+    colour = frame.get("background", "#ffffff").lstrip("#")
+    return [f"scale={frame['w']}:{frame['h']}:flags=lanczos", f"drawbox=x=0:y=0:w=iw:h=ih:color=0x{frame.get('line', '#e4e4e7').lstrip('#')}:t=2",
+            f"pad=1920:1080:{frame['x']}:{frame['y']}:color=0x{colour}", "setsar=1", "format=yuv420p"]
+
+
+def segment(beat, overlays, titles, out, frame=None):
     """One beat as its own exact-length clip: picture, zooms, its callouts, lower thirds and narration.
 
     Late-starting overlays stall a long single-pass graph, so everything timed inside a beat is drawn here.
@@ -81,7 +87,7 @@ def segment(beat, overlays, titles, out):
     frames = int(round(beat["length"] * FPS))
     inputs = ["-ss", f"{beat['from']:.4f}", "-i", beat["picture"], "-i", beat["vo"]]
     chain = [f"fps={FPS}", "tpad=stop_mode=clone:stop=-1", f"trim=end_frame={frames}", "setpts=PTS-STARTPTS",
-             *zoom_filter(beat["zooms"]), "scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos",
+             *zoom_filter(beat["zooms"]), "scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos:out_range=tv",
              "pad=1920:1080:(ow-iw)/2:(oh-ih)/2", "setsar=1", "format=yuv420p"]
     graph = [f"[0:v]{','.join(chain)}[v0]"]
     last = "v0"
@@ -91,6 +97,9 @@ def segment(beat, overlays, titles, out):
         graph.append(f"[{i + 2}:v]fps={FPS},trim=end_frame={int(round(o['length'] * FPS))},setpts=PTS-STARTPTS+{offset:.4f}/TB[c{i}]")
         graph.append(f"[{last}][c{i}]overlay=eof_action=pass[v{i + 1}]")
         last = f"v{i + 1}"
+    if frame and beat.get("filmed"):
+        graph.append(f"[{last}]{','.join(framing(frame))}[framed]")
+        last = "framed"
     for j, t in enumerate(titles):
         index = 2 + len(overlays) + j
         offset, length = t["start"] - beat["start"], max(2 * FADE, t["length"])
@@ -187,7 +196,8 @@ def build(slug, version, config, media, studio=STUDIO):
     os.mkdir(work)
     spec = os.path.join(work, "spec.json")
     with open(spec, "w", encoding="utf-8") as f:
-        json.dump({"titles": p["titles"], "plan": publication_plan(p, version, "ffmpeg"), "burn": burn, "top": top_caption_spans(p, guide, media, slug)}, f)
+        top = [] if edit.get("frame") else top_caption_spans(p, guide, media, slug)
+        json.dump({"titles": p["titles"], "plan": publication_plan(p, version, "ffmpeg"), "burn": burn, "top": top}, f)
     print("Drawing titles and captions", flush=True)
     subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "titles.mjs"), spec, work], check=True)
     with open(os.path.join(work, "titles.json"), encoding="utf-8") as f:
@@ -198,13 +208,13 @@ def build(slug, version, config, media, studio=STUDIO):
         end = beat["start"] + beat["length"]
         inside = lambda items: [x for x in items if beat["start"] - 1e-6 <= x["start"] < end]  # noqa: E731
         segments.append(os.path.join(work, f"beat-{i:03d}.mkv"))
-        segment(beat, inside(p["overlays"]), inside(text["titles"]), segments[-1])
+        segment(beat, inside(p["overlays"]), inside(text["titles"]), segments[-1], edit.get("frame"))
     print("Joining the cut", flush=True)
     assemble(work, segments, text, p["seconds"], music, float(bed.get("db", -24)), str(artifacts.staged_video))
     artifacts.seal()
     zooms = "none"
     if any(b["zooms"] for b in p["beats"]):
-        zooms = zoom_check.require(artifacts.staged_video, p)
+        zooms = zoom_check.require(artifacts.staged_video, p, edit.get("frame"))
     vtt = artifacts.video.with_suffix(".vtt")
     shutil.copyfile(os.path.join(work, "captions.vtt"), vtt)
     artifacts.commit(publication_plan(p, version, f"{guide['title']} guide v{version}"))

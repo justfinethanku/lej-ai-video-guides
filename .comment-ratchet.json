@@ -1,11 +1,12 @@
 {
   "files": {
     "demo-app/index.html": 1,
-    "scripts/browser.mjs": 1,
+    "scripts/browser.mjs": 12,
     "scripts/captions.mjs": 1,
     "scripts/capture.mjs": 1,
     "scripts/edit_plan.py": 3,
     "scripts/graphics.mjs": 1,
+    "scripts/pictures.mjs": 23,
     "scripts/publish-plan.mjs": 1,
     "scripts/render_artifacts.py": 3,
     "scripts/resolve_build.py": 7,

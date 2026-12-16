@@ -78,8 +78,30 @@ def plan_zooms(beat, cap, words, length):
             raise ValueError(f'{where}: "until" must come after "at"')
         if zooms and zs - EASE < zooms[-1]["end"]:
             raise ValueError(f"{where}: starts before the previous zoom has pulled back; leave {EASE:g} s between them")
-        zooms.append({"mark": z["mark"], "x": (box["x"] + box["w"] / 2) / 1920, "y": 1 - (box["y"] + box["h"] / 2) / 1080, "scale": scale, "start": zs, "end": ze})
+        safe = safe_zoom(box, scale) if "content" in box else (scale, (box["x"] + box["w"] / 2) / 1920, 1 - (box["y"] + box["h"] / 2) / 1080)
+        if safe is None:
+            print(f"{where}: left out, the page leaves no room to move")
+            continue
+        zooms.append({"mark": z["mark"], "x": safe[1], "y": safe[2], "scale": safe[0], "start": zs, "end": ze})
     return zooms
+
+
+def safe_zoom(box, scale, width=1920, height=1080, margin=24):
+    """The largest push in, up to `scale`, that cuts off neither the page's text at the sides nor the marked part.
+
+    Returns (scale, pivot x, pivot y counted up), or None when the page leaves no room to move.
+    """
+    x0, x1 = box.get("content", (0, width))
+    x0, x1 = max(0, x0 - margin), min(width, x1 + margin)
+    y0, y1 = max(0, box["y"] - margin), min(height, box["y"] + box["h"] + margin)
+    scale = min(scale, width / max(1, x1 - x0), height / max(1, y1 - y0))
+    if scale < 1.08:
+        return None
+    scale = math.floor(scale * 1000) / 1000
+    seen_w, seen_h = width / scale, height / scale
+    left = min(max(box["x"] + box["w"] / 2 - seen_w / 2, x1 - seen_w, 0), x0, width - seen_w)
+    top = min(max(box["y"] + box["h"] / 2 - seen_h / 2, y1 - seen_h, 0), y0, height - seen_h)
+    return scale, left / (width - seen_w), 1 - top / (height - seen_h)
 
 
 def zoom_keys(zooms):
@@ -171,6 +193,7 @@ def plan(slug, studio, media):
         length = round(length * FPS) / FPS
         zooms = plan_zooms(beat, cap, vo["words"], length)
         beats.append({"id": beat["id"], "picture": picture, "from": media_from, "start": t, "length": length, "zooms": zooms, "vo": os.path.join(media, slug, "vo", f"{beat['id']}.wav"), "vo_start": t + LEAD, "vo_seconds": vo["seconds"]})
+        beats[-1]["filmed"] = cap is not None
         beats[-1]["publish"] = {
             "graphic": bool(entry.get("graphic")),
             "overlays": [{"start": o["start"], "end": o["end"]} for o in entry["overlays"]],

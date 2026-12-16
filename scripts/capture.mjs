@@ -6,6 +6,8 @@ import { CONFIG, isMain, media, script } from "./paths.mjs";
 
 import { atSeconds, LEAD, TAIL } from "./timing.mjs";
 import { concatFile, filmEach } from "./filming.mjs";
+import { checkJpeg, checkPng, frameInput, NotAPicture } from "./pictures.mjs";
+import { barBottom, loaded, settle, wordsBox } from "./settle.mjs";
 export { atSeconds } from "./timing.mjs";
 const K = 1920 / VIEW.width;
 
@@ -52,12 +54,14 @@ async function glide(page, pos, x, y, ms = 550) {
   pos.y = y;
 }
 
-async function box(page, sel) {
+async function box(page, sel, smooth = false) {
   const loc = page.locator(sel).first();
   await loc.waitFor({ state: "visible", timeout: 15000 });
-  await loc.scrollIntoViewIfNeeded();
+  await settle(page, sel, { offset: VIEW.height * 0.2, keep: true, smooth });
   return loc.boundingBox();
 }
+
+const shownBox = (page, sel) => page.locator(sel).first().evaluate(wordsBox);
 
 const BEAT_DEADLINE = 420000;
 
@@ -68,6 +72,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   if (start && (!shot.continue || fresh)) {
     await page.goto(/^https?:/.test(start) ? start : SITE + start, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(shot.settle ?? 3000);
+    await loaded(page);
   }
   const frames = [];
   const dir = media(slug, "capture", `.frames-${beat.id}`, "x");
@@ -84,8 +89,26 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
     const wait = (t0 + LEAD + sec) * 1000 - Date.now();
     if (wait > 0) await page.waitForTimeout(wait);
   };
-  const markBox = (name, b) => {
-    if (b) marks[name] = { x: Math.round(b.x * K), y: Math.round(b.y * K), w: Math.round(b.width * K), h: Math.round(b.height * K), t: +(Date.now() / 1000 - t0).toFixed(2) };
+  const markBox = async (name, b) => {
+    if (!b) return;
+    const span = await page.evaluate(() => {
+      let x0 = innerWidth, x1 = 0;
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const widen = (r) => {
+        if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight || r.right <= 0 || r.left >= innerWidth) return;
+        x0 = Math.min(x0, Math.max(0, r.left));
+        x1 = Math.max(x1, Math.min(innerWidth, r.right));
+      };
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        if (!node.textContent.trim() || getComputedStyle(node.parentElement).visibility === "hidden") continue;
+        range.selectNodeContents(node);
+        for (const r of range.getClientRects()) widen(r);
+      }
+      for (const el of document.querySelectorAll("input, select, textarea, button, img, svg")) widen(el.getBoundingClientRect());
+      return x1 > x0 ? [x0, x1] : [0, innerWidth];
+    });
+    marks[name] = { x: Math.round(b.x * K), y: Math.round(b.y * K), w: Math.round(b.width * K), h: Math.round(b.height * K), t: +(Date.now() / 1000 - t0).toFixed(2), content: span.map((v) => Math.round(v * K)), bar: Math.round((await page.evaluate(barBottom)) * K) };
   };
 
   const run = async (step, timed) => {
@@ -93,10 +116,12 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
     const sel = step.click ?? step.hover ?? step.move ?? step.into;
     if (sel) {
       if (at !== null) await until(Math.max(0, at - 0.6));
-      const b = await box(page, sel);
-      markBox(step.name ?? sel, b);
-      const x = b.x + Math.min(b.width / 2, step.dx ?? b.width / 2);
-      const y = b.y + b.height / 2;
+      const b = await box(page, sel, timed);
+      const shown = await shownBox(page, sel);
+      await markBox(step.name ?? sel, shown);
+      const beside = Boolean(step.move);
+      const x = beside ? Math.min(VIEW.width - 8, shown.x + shown.width - 4) : b.x + Math.min(b.width / 2, step.dx ?? b.width / 2);
+      const y = beside ? Math.min(VIEW.height - 8, shown.y + shown.height) : b.y + b.height / 2;
       await glide(page, pos, x, y, step.ms ?? 550);
       if (at !== null) await until(at);
       if (step.click || step.into) await page.mouse.click(x, y);
@@ -117,8 +142,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
         }
       }
       if (step.top) {
-        await page.locator(step.top).first().evaluate((el, off) => { el.scrollIntoView({ block: "start" }); window.scrollBy(0, -off); }, step.offset ?? 16);
-        await page.waitForTimeout(150);
+        await settle(page, step.top, { offset: step.offset ?? 16, context: true, smooth: timed });
       }
       if (step.wait) await page.waitForTimeout(step.wait);
       if (step.waitFor) await page.locator(step.waitFor).first().waitFor({ state: "visible", timeout: step.timeout ?? 60000 });
@@ -126,18 +150,25 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
       if (step.goto) {
         await page.goto(SITE + step.goto, { waitUntil: "domcontentloaded" });
         await page.waitForTimeout(step.settle ?? 2500);
+        if (!timed) await loaded(page);
       }
-      if (step.mark) markBox(step.mark, await box(page, step.sel));
+      if (step.mark) {
+        await box(page, step.sel, timed);
+        await markBox(step.mark, await shownBox(page, step.sel));
+      }
       if (step.still) {
         const path = media(slug, "stills", `${step.still}.png`);
+        let picture;
         if (step.sel) {
           const b = await box(page, step.sel);
           const pad = step.pad ?? 16;
           const clip = { x: Math.max(0, b.x - pad), y: Math.max(0, b.y - pad), width: Math.min(VIEW.width, b.width + 2 * pad), height: Math.min(VIEW.height - Math.max(0, b.y - pad), b.height + 2 * pad) };
-          await page.screenshot({ path, clip });
+          picture = await page.screenshot({ clip });
         } else {
-          await page.screenshot({ path });
+          picture = await page.screenshot();
         }
+        checkPng(picture, `The picture for ${step.still}`);
+        writeFileSync(path, picture);
         events.push({ still: step.still, t: +(Date.now() / 1000 - t0).toFixed(2) });
       }
     }
@@ -163,7 +194,9 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   if (!kept.length && frames.length) kept.push({ ...frames[frames.length - 1], t: t0 });
   kept.forEach((f, i) => {
     const file = join(dir, "..", `${String(i).padStart(5, "0")}.jpg`);
-    writeFileSync(file, Buffer.from(f.data, "base64"));
+    const picture = Buffer.from(f.data, "base64");
+    checkJpeg(picture, `Frame ${i + 1} from the browser`);
+    writeFileSync(file, picture);
     const next = i + 1 < kept.length ? kept[i + 1].t : tEnd;
     list.push(concatFile(file), `duration ${Math.max(0.001, next - Math.max(f.t, t0)).toFixed(4)}`);
   });
@@ -171,7 +204,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   const listFile = join(dir, "..", "list.txt");
   writeFileSync(listFile, list.join("\n"));
   const out = media(slug, "capture", `${beat.id}.mp4`);
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", listFile, "-vf", "fps=30,scale=2880:1620:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-tune", "animation", "-movflags", "+faststart", out]);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...frameInput(listFile), "-vf", "fps=30,scale=2880:1620:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-tune", "animation", "-movflags", "+faststart", out]);
   rmSync(join(dir, ".."), { recursive: true, force: true });
   const seconds = +(tEnd - t0).toFixed(2);
   writeFileSync(media(slug, "capture", `${beat.id}.json`), JSON.stringify({ id: beat.id, lead: LEAD, seconds, frames: kept.length, marks, events, url: (({ pathname, search, hash }) => pathname + search + hash)(new URL(page.url())) }, null, 2));
@@ -187,7 +220,7 @@ if (isMain(import.meta.url)) {
     await context.addInitScript(CURSOR.replace("__ACCENT__", CONFIG.brand?.accent ?? "#14a155"));
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(SITE).origin }).catch(() => {});
     const cdp = await context.newCDPSession(page);
-    const pos = { x: 720, y: 420 };
+    const pos = { x: Math.round(VIEW.width * 0.72), y: Math.round(VIEW.height * 0.86) };
     let prevFilmed = null;
     const film = async (beat) => {
       const i = guide.beats.indexOf(beat);
@@ -199,6 +232,11 @@ if (isMain(import.meta.url)) {
     };
     const failed = async (beat, e) => {
       console.log(`${beat.id}  FAILED: ${e.message.split("\n")[0]}`);
+      if (e instanceof NotAPicture) {
+        console.log(`${beat.id}  Stopped filming.`);
+        await browser.close().catch(() => {});
+        process.exit(1);
+      }
       await page.screenshot({ path: media(slug, "capture", `${beat.id}.error.png`) }).catch(() => {});
       await cdp.send("Page.stopScreencast").catch(() => {});
     };

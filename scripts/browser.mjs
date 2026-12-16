@@ -10,7 +10,9 @@ export const VIEW = { width: CONFIG.viewport?.width ?? 1440, height: CONFIG.view
 export const SCALE = CONFIG.viewport?.scale ?? 2;
 
 export function chromePath() {
-  const path = chromium.executablePath();
+  // Behind the runner's wall the browser starts as another user, through a program that sets that up, so a page that
+  // breaks out of it still cannot read this process's keys (ops/runner-wall/browser-user.sh in patchreel-site).
+  const path = process.env.PATCHREEL_BROWSER ?? chromium.executablePath();
   if (!existsSync(path)) throw new Error(`Chromium executable missing: ${path}. Run: npx playwright-core install chromium`);
   return path;
 }
@@ -44,6 +46,24 @@ async function sessionCookies(host) {
   return cookies;
 }
 
+// Runs in the page. A cookie question covers part of every shot and is not part of any guide: it is hidden,
+// never answered, so nothing is agreed to on anyone's behalf.
+export function hideConsent() {
+  const hide = () => {
+    for (const button of document.querySelectorAll("button, [role=button]")) {
+      if (!/accept|reject|agree|allow|got it/i.test(button.textContent)) continue;
+      let box = null;
+      for (let node = button.parentElement; node && node !== document.body && node.textContent.length < 700; node = node.parentElement) {
+        const floats = ["fixed", "sticky"].includes(getComputedStyle(node).position) || /dialog/.test(node.getAttribute("role") ?? "");
+        if (floats && /\bcookies?\b/i.test(node.textContent)) box = node;
+      }
+      box?.style.setProperty("display", "none", "important");
+    }
+  };
+  new MutationObserver(hide).observe(document, { subtree: true, childList: true });
+  document.addEventListener("DOMContentLoaded", hide);
+}
+
 export async function openSite() {
   const from = CONFIG.session?.from ?? "none";
   let cookies = [];
@@ -52,15 +72,30 @@ export async function openSite() {
     const host = CONFIG.session.host ?? new URL(CONFIG.site).hostname;
     cookies = (await sessionCookies(host)).map((c) => (local ? { name: c.name, value: c.value, domain: "localhost", path: "/", httpOnly: c.httpOnly, secure: false, sameSite: "Lax" } : c));
   }
-  const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--hide-scrollbars", "--force-color-profile=srgb"] });
-  const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE, colorScheme: "light", timezoneId: CONFIG.timezone ?? "America/New_York", locale: "en-US" });
+  // Without the forced scale the screencast sends frames at the CSS size, and the film is an enlargement of them.
+  const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--hide-scrollbars", "--force-color-profile=srgb", "--font-render-hinting=none", `--force-device-scale-factor=${SCALE}`] });
+  // `session.from: "storage"` signs in from a saved Playwright storage state (a demo user's cookies and local storage).
+  const storageState = from === "storage" ? CONFIG.session.file : undefined;
+  const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE, colorScheme: CONFIG.colorScheme ?? "light", timezoneId: CONFIG.timezone ?? "America/New_York", locale: "en-US", storageState });
   if (cookies.length) await context.addCookies(cookies);
+  // A local copy of a customer's app is filmed with no way out, so nothing on it can reach a third party.
+  if (CONFIG.localOnly) await context.route((url) => !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.protocol.startsWith("http"), (route) => route.abort());
+  // A page with `scroll-behavior: smooth` is still moving when an element's box is read, so clicks miss and `top` does not scroll.
+  await context.addInitScript(() => {
+    // Through a stylesheet object, not the page's elements: an edit to <html> before the app's own script runs looks
+    // to the app like a fault of its own.
+    const sheet = new CSSStyleSheet();
+    // The second rule keeps a development server's own badge out of the picture.
+    sheet.replaceSync("*{scroll-behavior:auto!important} nextjs-portal{display:none!important}");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  });
   if (CONFIG.serveDir) {
     const root = join(STUDIO, CONFIG.serveDir);
     await context.route(`${new URL(SITE).origin}/**`, async (route) => {
       return route.fulfill(await staticFile(root, route.request().url()));
     });
   }
+  await context.addInitScript(hideConsent);
   const page = await context.newPage();
   return { browser, context, page };
 }

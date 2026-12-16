@@ -16,7 +16,8 @@ export const TitleCard: React.FC<TitleCardProps> = ({ page, purpose, chapters, a
   const up = (v: number) => ({ opacity: v, transform: `translateY(${interpolate(v, [0, 1], [16, 0])}px)` });
 
   return (
-    <AbsoluteFill style={{ background: T.white, fontFamily, color: T.text, opacity: out }}>
+    <AbsoluteFill style={{ background: T.white, fontFamily, color: T.text }}>
+      <AbsoluteFill style={{ opacity: out }}>
       <div style={{ position: "absolute", left: 140, top: 110, display: "flex", alignItems: "center", gap: 18, ...up(a(0)) }}>
         {BRAND.logo ? <Img src={staticFile(BRAND.logo)} style={{ height: BRAND.logoHeight }} /> : null}
         {BRAND.wordmark ? <Img src={staticFile(BRAND.wordmark)} style={{ height: BRAND.wordmarkHeight }} /> : null}
@@ -27,7 +28,7 @@ export const TitleCard: React.FC<TitleCardProps> = ({ page, purpose, chapters, a
         <div style={{ fontSize: 40, lineHeight: "54px", marginTop: 24, ...up(a(16)) }}>{purpose}</div>
       </div>
       <div style={{ position: "absolute", left: 1320, top: 300, width: 480 }}>
-        <div style={{ fontSize: 26, lineHeight: "32px", color: T.muted, ...up(a(22)) }}>In this video</div>
+        {chapters.length ? <div style={{ fontSize: 26, lineHeight: "32px", color: T.muted, ...up(a(22)) }}>In this video</div> : null}
         {chapters.map((c, i) => (
           <div key={c} style={{ display: "flex", gap: 16, fontSize: 30, lineHeight: "40px", marginTop: 16, ...up(a(26 + i * 4)) }}>
             <span style={{ color: T.green, fontWeight: 600, width: 28 }}>{i + 1}</span>
@@ -36,6 +37,7 @@ export const TitleCard: React.FC<TitleCardProps> = ({ page, purpose, chapters, a
         ))}
       </div>
       <div style={{ position: "absolute", left: 140, bottom: 100, fontSize: 24, color: T.muted, ...up(a(30)) }}>{asOf}</div>
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };

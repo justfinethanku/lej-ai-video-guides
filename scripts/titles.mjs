@@ -6,6 +6,7 @@ import { captionCues, webVtt } from "./captions.mjs";
 import { isMain, STUDIO } from "./paths.mjs";
 
 const WAIT = 180000;
+const browserExecutable = process.env.PATCHREEL_RENDER_BROWSER || undefined;
 
 export const atTop = (cue, spans = []) => spans.some(([from, to]) => (cue.start + cue.end) / 2 >= from && (cue.start + cue.end) / 2 < to);
 
@@ -13,7 +14,7 @@ export async function renderTitles({ titles, plan, burn, top }, dir) {
   const cues = captionCues(plan);
   writeFileSync(join(dir, "captions.vtt"), webVtt(plan));
   const serveUrl = await bundle({ entryPoint: join(STUDIO, "src/index.ts") });
-  const browser = await openBrowser("chrome");
+  const browser = await openBrowser("chrome", { browserExecutable });
   const still = async (id, inputProps, name) => {
     const composition = await selectComposition({ serveUrl, id, inputProps, puppeteerInstance: browser, timeoutInMilliseconds: WAIT });
     const output = join(dir, name);
