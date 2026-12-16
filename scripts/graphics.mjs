@@ -6,6 +6,8 @@ import { atSeconds, calloutSpan, LEAD, TAIL } from "./timing.mjs";
 export { calloutSpan, LEAD, TAIL } from "./timing.mjs";
 import { FPS, MEDIA, isMain, media, script, STUDIO } from "./paths.mjs";
 
+const WAIT = 180000;
+const browserExecutable = process.env.PATCHREEL_RENDER_BROWSER || undefined;
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
 const mediaPath = (p) => (p.startsWith("~/") ? join(process.env.HOME, p.slice(2)) : isAbsolute(p) ? p : join(MEDIA, p));
 const asOf = (d) => `As of ${new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
@@ -25,7 +27,7 @@ if (isMain(import.meta.url)) {
 
   const render = async (id, props, out, alpha) => {
     const inputProps = { ...props };
-    const composition = await selectComposition({ serveUrl, id, inputProps });
+    const composition = await selectComposition({ serveUrl, id, inputProps, browserExecutable, timeoutInMilliseconds: WAIT });
     await renderMedia({
       serveUrl,
       composition,
@@ -36,6 +38,7 @@ if (isMain(import.meta.url)) {
       imageFormat: alpha ? "png" : "jpeg",
       pixelFormat: alpha ? "yuva444p10le" : "yuv422p10le",
       muted: true,
+      browserExecutable, timeoutInMilliseconds: WAIT,
       logLevel: "error",
     });
   };
@@ -44,7 +47,7 @@ if (isMain(import.meta.url)) {
     if (only.length && !only.includes(beat.id)) continue;
     const vo = read(media(slug, "vo", `${beat.id}.json`));
     const seconds = LEAD + vo.seconds + TAIL;
-    const entry = { seconds: +seconds.toFixed(3), overlays: [] };
+    const entry = { seconds: +seconds.toFixed(3), voice: vo.hash, overlays: [] };
 
     if (beat.media) {
       const file = mediaPath(beat.media.file);
@@ -59,8 +62,8 @@ if (isMain(import.meta.url)) {
       if (beat.graphic.kind === "Flow") {
         const cues = (beat.graphic.cues ?? []).map((w) => Math.round((LEAD + atSeconds(w, vo.words)) * FPS));
         props = { ...beat.graphic.props, cues, frames };
-        const composition = await selectComposition({ serveUrl, id: "Flow", inputProps: { ...props, still: true } });
-        await renderStill({ serveUrl, composition, inputProps: { ...props, still: true }, output: media(slug, "stills", `${beat.id}-flow.png`), frame: 0, logLevel: "error" });
+        const composition = await selectComposition({ serveUrl, id: "Flow", inputProps: { ...props, still: true }, browserExecutable, timeoutInMilliseconds: WAIT });
+        await renderStill({ serveUrl, composition, inputProps: { ...props, still: true }, output: media(slug, "stills", `${beat.id}-flow.png`), frame: 0, browserExecutable, timeoutInMilliseconds: WAIT, logLevel: "error" });
       }
       if (!props) {
         const cues = (beat.graphic.cues ?? []).map((w) => Math.round((LEAD + atSeconds(w, vo.words)) * FPS));

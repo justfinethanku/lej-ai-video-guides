@@ -1,0 +1,63 @@
+name: stranger-install
+
+on:
+  push:
+    branches: [main, lab/stranger-install]
+
+permissions:
+  contents: read
+
+jobs:
+  first-video:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools (macOS, as in the README)
+        if: runner.os == 'macOS'
+        run: |
+          brew install node@22 ffmpeg
+          echo "$(brew --prefix node@22)/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install tools (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl ca-certificates ffmpeg python3
+      - name: Versions
+        run: |
+          uname -sm
+          node -v
+          python3 -V
+          ffmpeg -version | head -n 1
+      - name: Install
+        run: |
+          npx --yes pnpm@10.33.2 install --frozen-lockfile
+          npx playwright-core install --with-deps chromium
+      - name: First video
+        run: npm run first-video
+      - name: Captions match the voice
+        run: node --test tests/local-voice.test.mjs
+      - name: All tests and type check
+        run: |
+          npm test
+          npx tsc --noEmit
+      - name: Check the video
+        if: ${{ !cancelled() }}
+        run: |
+          video="$HOME/guide-videos/relay-desk/requests/renders/requests-guide-v1.mp4"
+          ls -l "$(dirname "$video")"
+          ffprobe -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 "$video"
+          seconds=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video")
+          awk -v s="$seconds" 'BEGIN { exit !(s > 60 && s < 300) }'
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$video")" = h264
+          test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$video")" = aac
+          ffmpeg -hide_banner -nostats -i "$video" -af volumedetect -vn -f null - 2>&1 | grep mean_volume

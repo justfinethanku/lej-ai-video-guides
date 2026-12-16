@@ -57,6 +57,11 @@ class RenderArtifacts:
         status = project.GetRenderJobStatus(job)
         if not isinstance(status, dict) or status.get("JobStatus") != "Complete":
             raise RuntimeError(f"Render job {job} did not complete: {status}; inspect {self.pending}")
+        self.seal()
+        return status
+
+    def seal(self):
+        """Receipt the finished file in the pending directory; only a sealed video is committed."""
         info = self.staged_video.lstat()
         if not stat.S_ISREG(info.st_mode) or not info.st_size:
             raise RuntimeError("Completed render has no nonempty regular video file")
@@ -72,7 +77,6 @@ class RenderArtifacts:
                 raise RuntimeError("Render file changed during verification")
             digest = checksum.hexdigest()
         self.receipt = {"status": "complete", "file": self.video.name, "bytes": info.st_size, "sha256": digest}
-        return status
 
     def commit(self, plan):
         saved = {**plan, "schema_version": 3, "render": self.receipt}

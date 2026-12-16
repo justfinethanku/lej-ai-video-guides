@@ -7,11 +7,12 @@ keep generated media under the configured media root. Each stage can be rerun in
 
 | Stage | Inputs | Outputs under the media root | Runtime boundary |
 | --- | --- | --- | --- |
-| `voice.mjs` | Guide beats, voice config | `<slug>/vo/<beat>.wav` and `.json` with duration and aligned words | ElevenLabs, ffmpeg and ffprobe |
+| `voice.mjs` | Guide beats, voice config | `<slug>/vo/<beat>.wav` and `.json` with duration and aligned words | Kokoro on ONNX Runtime, ElevenLabs or silence; ffmpeg and ffprobe |
 | `capture.mjs` | Shot steps, voice timings | `<slug>/capture/<beat>.mp4` and `.json` with element boxes and events | Playwright, app session and ffmpeg |
 | `graphics.mjs` | Graphic props, voice timings, captured boxes | `<slug>/graphics/*.mov` and `manifest.json` | Remotion bundler and renderer |
 | `edit_plan.py` | Guide, voice timings, capture metadata, graphics manifest | Returns clip layout, callout track allocation, titles and markers to the caller | Python standard library; explicit studio and media roots |
-| `resolve_build.py` | Edit plan and generated media | Versioned render, `.plan.json`, timeline exports and project export | DaVinci Resolve Studio scripting |
+| `ffmpeg_build.py` (default edit) | Edit plan and generated media; `titles.mjs` draws lower thirds and captions with Remotion | Versioned render, `.vtt`, `.plan.json`, `EDIT-LOG.md` | FFmpeg, Python 3 |
+| `resolve_build.py` (optional) | Edit plan and generated media | Versioned render, `.plan.json`, timeline exports and project export | DaVinci Resolve Studio scripting |
 | `publish.mjs` | Versioned render and plan, written guide, guide metadata | Still images, loops, poster, video, captions and guide row | ffmpeg; folder copy or Supabase upload |
 
 [`paths.mjs`](../scripts/paths.mjs) loads machine configuration and optional environment values for the Node CLIs.
@@ -35,6 +36,11 @@ assignments. [Callout allocation measurements](overlay-performance.md) includes 
 The Resolve builder consumes each overlay's `track` and the plan's `title_track`; it does not schedule callouts
 again. A rejected video-track creation or callout insertion stops the build before rendering or committing
 artifacts. The existing reserved-attempt recovery path retains evidence for the failed version.
+
+The FFmpeg edit draws each beat as its own exact-length clip (picture, zooms, callouts, lower thirds, narration) and
+then joins them under one caption track and the optional music bed. A single long filter graph with late-starting
+overlays stalls, which is why timed overlays stay inside their beat. It checks zooms with the same
+`zoom_check.py` as the Resolve build and writes the same plan, so publishing does not care which edit made the video.
 
 The React files in `src/` are Remotion compositions. `src/theme.ts` reads the same config's brand fields at bundle
 time. The files in `site-example/` are integration examples for a separate Next.js application; the kit's dependency
@@ -82,7 +88,7 @@ text and references; those files are not an archived copy of an earlier version'
 With project dependencies installed and Python 3 available, run the suite from the repository root:
 
 ```bash
-pnpm test
+npm test
 ```
 
 The planner tests create synthetic guide, voice, capture and manifest files and check the resulting layout without

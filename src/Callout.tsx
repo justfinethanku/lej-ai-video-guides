@@ -63,7 +63,7 @@ export const Callout: React.FC<CalloutProps> = ({ box, label, note, side = "bott
           opacity: o,
         }}
       />
-      <div
+      {label ? <div
         style={{
           position: "absolute",
           left: lx,
@@ -79,7 +79,7 @@ export const Callout: React.FC<CalloutProps> = ({ box, label, note, side = "bott
       >
         <div style={{ fontSize: 28, lineHeight: "34px", fontWeight: 600 }}>{label}</div>
         {note ? <div style={{ fontSize: 22, lineHeight: "30px", marginTop: 4, color: "#e4e4e7" }}>{note}</div> : null}
-      </div>
+      </div> : null}
     </AbsoluteFill>
   );
 };

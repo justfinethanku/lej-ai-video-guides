@@ -78,8 +78,30 @@ def plan_zooms(beat, cap, words, length):
             raise ValueError(f'{where}: "until" must come after "at"')
         if zooms and zs - EASE < zooms[-1]["end"]:
             raise ValueError(f"{where}: starts before the previous zoom has pulled back; leave {EASE:g} s between them")
-        zooms.append({"mark": z["mark"], "x": (box["x"] + box["w"] / 2) / 1920, "y": 1 - (box["y"] + box["h"] / 2) / 1080, "scale": scale, "start": zs, "end": ze})
+        safe = safe_zoom(box, scale) if "content" in box else (scale, (box["x"] + box["w"] / 2) / 1920, 1 - (box["y"] + box["h"] / 2) / 1080)
+        if safe is None:
+            print(f"{where}: left out, the page leaves no room to move")
+            continue
+        zooms.append({"mark": z["mark"], "x": safe[1], "y": safe[2], "scale": safe[0], "start": zs, "end": ze})
     return zooms
+
+
+def safe_zoom(box, scale, width=1920, height=1080, margin=24):
+    """The largest push in, up to `scale`, that cuts off neither the page's text at the sides nor the marked part.
+
+    Returns (scale, pivot x, pivot y counted up), or None when the page leaves no room to move.
+    """
+    x0, x1 = box.get("content", (0, width))
+    x0, x1 = max(0, x0 - margin), min(width, x1 + margin)
+    y0, y1 = max(0, box["y"] - margin), min(height, box["y"] + box["h"] + margin)
+    scale = min(scale, width / max(1, x1 - x0), height / max(1, y1 - y0))
+    if scale < 1.08:
+        return None
+    scale = math.floor(scale * 1000) / 1000
+    seen_w, seen_h = width / scale, height / scale
+    left = min(max(box["x"] + box["w"] / 2 - seen_w / 2, x1 - seen_w, 0), x0, width - seen_w)
+    top = min(max(box["y"] + box["h"] / 2 - seen_h / 2, y1 - seen_h, 0), y0, height - seen_h)
+    return scale, left / (width - seen_w), 1 - top / (height - seen_h)
 
 
 def zoom_keys(zooms):
@@ -113,10 +135,40 @@ def word_time(at, words):
     raise ValueError(f'"{at}" is not said in this beat')
 
 
+def require_fresh(slug, beats, manifest, media):
+    """Stop when a beat's film or graphics were made before the files they come from were last written."""
+    film, draw = [], []
+    for beat in beats:
+        i = beat["id"]
+        voice = os.path.join(media, slug, "vo", f"{i}.json")
+        made_from = [voice]
+        refilm = False
+        if not beat.get("media") and not beat.get("graphic"):
+            take = os.path.join(media, slug, "capture", f"{i}.json")
+            refilm = os.path.getmtime(take) < os.path.getmtime(voice)
+            made_from.append(take)
+        entry = manifest.get(i)
+        redraw = refilm or entry is None
+        if entry is not None:
+            drawn = [o["file"] for o in entry["overlays"]] + ([entry["graphic"]] if entry.get("graphic") else [])
+            newest = max(map(os.path.getmtime, made_from))
+            redraw = redraw or any(os.path.isfile(f) and os.path.getmtime(f) < newest for f in drawn)
+            redraw = redraw or entry.get("voice") != read(voice).get("hash") and "voice" in entry
+        if refilm:
+            film.append(i)
+        if redraw:
+            draw.append(i)
+    steps = [f"npm run {step} {slug} {' '.join(ids)}" for step, ids in (("film", film), ("graphics", draw)) if ids]
+    if steps:
+        stale = " ".join(dict.fromkeys(film + draw))
+        raise SystemExit(f"Out of date since an earlier step ran again: beat {stale}. Run: {', then '.join(steps)}")
+
+
 def plan(slug, studio, media):
     """Where every piece goes, in seconds from the start of the video."""
     guide = read(os.path.join(studio, "content", f"{slug}.json"))
     manifest = read(os.path.join(media, slug, "graphics", "manifest.json"))
+    require_fresh(slug, guide["beats"], manifest, media)
     chapters = guide["chapters"]
     t = 0.0
     beats, overlays, titles, markers = [], [], [], []
@@ -141,6 +193,7 @@ def plan(slug, studio, media):
         length = round(length * FPS) / FPS
         zooms = plan_zooms(beat, cap, vo["words"], length)
         beats.append({"id": beat["id"], "picture": picture, "from": media_from, "start": t, "length": length, "zooms": zooms, "vo": os.path.join(media, slug, "vo", f"{beat['id']}.wav"), "vo_start": t + LEAD, "vo_seconds": vo["seconds"]})
+        beats[-1]["filmed"] = cap is not None
         beats[-1]["publish"] = {
             "graphic": bool(entry.get("graphic")),
             "overlays": [{"start": o["start"], "end": o["end"]} for o in entry["overlays"]],

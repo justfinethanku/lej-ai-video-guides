@@ -30,12 +30,13 @@ def _ffmpeg(args):
 
 
 def _at(frame):
-    # The middle of the frame, so rounding in the container's timestamps cannot land on a neighbour.
-    return f"{(frame + 0.5) / FPS:.4f}"
+    # A seek returns the first frame at or after it, so aim half a frame early.
+    return f"{max(0, frame - 0.5) / FPS:.4f}"
 
 
-def render_frame(video, frame):
-    return _ffmpeg(["-ss", _at(frame), "-i", os.fspath(video), "-frames:v", "1", "-vf", f"scale={W}:{H}:flags=area,format=gray"])
+def render_frame(video, frame, window=None):
+    crop = f"crop={window['w']}:{window['h']}:{window['x']}:{window['y']}," if window else ""
+    return _ffmpeg(["-ss", _at(frame), "-i", os.fspath(video), "-frames:v", "1", "-vf", f"{crop}scale={W}:{H}:flags=area,format=gray"])
 
 
 def source_views(video, frame, views):
@@ -65,11 +66,11 @@ def checks(p):
             for phase, frame, zoomed in (("start", a - ease - 3, False), ("hold", hold, True), ("end", b + 3, False)):
                 if 0 <= frame < frames:
                     out.append({"beat": beat["id"], "mark": z.get("mark", ""), "phase": phase, "zoomed": zoomed, "scale": z["scale"], "x": z["x"], "y": z["y"],
-                                "picture": beat["picture"], "frame": first + frame, "source_frame": source_first + frame})
+                                "picture": beat["picture"], "filmed": beat.get("filmed"), "frame": first + frame, "source_frame": source_first + frame})
     return out
 
 
-def verify(video, p):
+def verify(video, p, window=None):
     """Compare the render with the plan. Returns one result per checked frame: {..., "seen", "ok", "flat"}."""
     results = []
     for c in checks(p):
@@ -79,7 +80,7 @@ def verify(video, p):
             views += [(max(1.0, s * k), c["x"], c["y"]) for k in NEAR if max(1.0, s * k) != 1.0]
             if abs(c["x"] - 0.5) + abs(c["y"] - 0.5) > 0.02:
                 views.append((s, 0.5, 0.5))
-        got = render_frame(video, c["frame"])
+        got = render_frame(video, c["frame"], window if c["filmed"] else None)
         scores = [distance(got, view) for view in source_views(c["picture"], c["source_frame"], views)]
         best = min(range(len(views)), key=scores.__getitem__)
         flat = max(scores) - min(scores) < FLAT
@@ -95,9 +96,9 @@ def summary(results):
     return f"{len(zooms)} zoom{'s' if len(zooms) != 1 else ''} checked in the render ({len(results)} frames)" + (f"; {flat} frame{'s' if flat != 1 else ''} had too little detail to tell" if flat else "")
 
 
-def require(video, p):
+def require(video, p, window=None):
     """Raise if the render does not show the zooms in the plan; otherwise return a one-line summary for the log."""
-    results = verify(video, p)
+    results = verify(video, p, window)
     bad = [r for r in results if not r["ok"]]
     if bad:
         lines = [f'  beat {r["beat"]}, zoom on "{r["mark"]}", {r["phase"]} (frame {r["frame"]}): wanted {r["want"]}, the render shows {r["seen"]}' for r in bad]
@@ -110,10 +111,11 @@ def main():
     slug, version = sys.argv[1], int(sys.argv[2])
     studio = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(studio, "guides.config.json"), encoding="utf-8") as f:
-        media = os.path.expanduser(os.environ.get("GUIDES_MEDIA", json.load(f)["media"]))
+        config = json.load(f)
+    media = os.path.expanduser(os.environ.get("GUIDES_MEDIA", config["media"]))
     video = sys.argv[3] if len(sys.argv) > 3 else os.path.join(media, slug, "renders", f"{slug}-guide-v{version}.mp4")
     _, p = plan(slug, studio, media)
-    results = verify(video, p)
+    results = verify(video, p, config.get("edit", {}).get("frame"))
     for r in results:
         print(f'{"ok  " if r["ok"] else "FAIL"}  beat {r["beat"]}  "{r["mark"]}"  {r["phase"]:5s}  frame {r["frame"]:<6d} wanted {r["want"]}  render shows {r["seen"]}')
     print(summary(results) if results else "This guide has no zooms.")

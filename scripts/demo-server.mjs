@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { staticFile } from "./static-files.mjs";
@@ -20,7 +21,7 @@ export function createDemoServer(root = ROOT) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const port = Number(process.env.PORT ?? 4400);
   const server = createDemoServer();
   server.listen(port, "127.0.0.1", () => console.log(`Relay Desk demo at http://localhost:${server.address().port}`));
