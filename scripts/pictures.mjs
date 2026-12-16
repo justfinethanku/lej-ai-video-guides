@@ -5,8 +5,8 @@
 // page could hand it any of them. These checks say what is allowed before a picture is written, and the arguments at the end tell
 // ffmpeg to read nothing else (frameInput, at the end).
 //
-// One copy of this file lives in the guide kit (kit-patches/guides-kit.patch adds it there as scripts/pictures.mjs), where
-// the filming program uses it. The two must stay the same text (tests/unit/pictures.test.mjs checks that).
+// One copy of this file is patchreel-site's scripts/video/pictures.mjs and one is the guide kit's scripts/pictures.mjs, where
+// the filming program uses it. The two must stay the same text (patchreel-site's tests/unit/pictures.test.mjs checks that).
 
 export class NotAPicture extends Error {}
 // A picture that is what it says but larger than this program will draw. A caller that can do without it (a logo, which is
