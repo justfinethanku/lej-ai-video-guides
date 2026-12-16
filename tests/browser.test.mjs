@@ -45,7 +45,7 @@ test("doctor rejects a cache directory without the expected executable", async (
   const result = run(["scripts/doctor.mjs"]);
   assert.equal(result.status, 1, result.stderr);
   assert.ok(result.stdout.includes(`✗ Chromium for filming  Chromium executable missing: ${path}`), result.stdout);
-  assert.match(result.stdout, /pnpm exec playwright-core install chromium/);
+  assert.match(result.stdout, /npx playwright-core install chromium/);
   assert.doesNotMatch(result.stdout, /✓ Chromium for filming/);
 });
 
@@ -56,4 +56,16 @@ test("doctor rejects an existing executable that cannot launch", async (t) => {
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /✗ Chromium for filming  browserType.launch:/);
   assert.doesNotMatch(result.stdout, /Chromium executable missing:|✓ Chromium for filming/);
+});
+
+test("a running Chrome is found through its DevToolsActivePort file on macOS and Linux", async (t) => {
+  const { dir, run } = await fixture(t);
+  await writeFile(join(dir, "port"), "9333\n/devtools/browser/abc\n");
+  const r = run(["--input-type=module", "-e", `
+    import { activePortEndpoint, activePortFile } from "./scripts/browser.mjs";
+    console.log(activePortFile({}, "darwin", "/h"));
+    console.log(activePortFile({}, "linux", "/h"));
+    console.log(activePortEndpoint(activePortFile({ CHROME_DEVTOOLS_ACTIVE_PORT_FILE: "port" })));`]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trim().split("\n"), ["/h/Library/Application Support/Google/Chrome/DevToolsActivePort", "/h/.config/google-chrome/DevToolsActivePort", "ws://127.0.0.1:9333/devtools/browser/abc"]);
 });

@@ -101,9 +101,9 @@ For a failure before the final plan is committed, or if you interrupt Python:
    Deliver page. Exiting Python does not stop Resolve; the script avoids the project-wide stop command.
 2. Wait for the job to stop, or cancel that specific job in Resolve. Preserve the attempt directory and any
    partial video for diagnosis. A pending attempt has no final publication plan.
-3. Fix the cause, then run `pnpm run cut <page> <next-version>` using an unused positive version number. Run only
+3. Fix the cause, then run `npm run cut <page> <next-version>` using an unused positive version number. Run only
    one builder against the same Resolve project at a time; the version reservation is not a project-wide lock.
-4. Run `pnpm run publish <page> <next-version>` after the build succeeds, then perform the quality checks.
+4. Run `npm run publish <page> <next-version>` after the build succeeds, then perform the quality checks.
 
 A process interruption between exposing the video and plan can leave a final video without a plan. Keep it as
 recovery evidence and build a new version; the publisher cannot admit it without its plan. These file operations

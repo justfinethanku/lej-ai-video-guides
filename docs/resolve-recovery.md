@@ -32,7 +32,7 @@ timeline archives in a separate backup location first: this command uses the sam
 2. From the kit root, re-export the version. For the demo's first cut, run:
 
    ```bash
-   pnpm run cut requests 1 --export-only
+   npm run cut requests 1 -- --export-only
    ```
 
    Replace `requests` and `1` with the page slug and existing version. The command writes

@@ -1,6 +1,8 @@
 import { Composition } from "remotion";
 import { Callout, type CalloutProps } from "./Callout";
+import { Caption, type CaptionProps } from "./Caption";
 import { Flow, type FlowProps } from "./Flow";
+import { LowerThird, type LowerThirdProps } from "./LowerThird";
 import { Still, type StillProps } from "./Still";
 import { TitleCard, type TitleCardProps } from "./TitleCard";
 import { FPS, H, W } from "./theme";
@@ -50,5 +52,7 @@ export const Root: React.FC = () => (
       calculateMetadata={len}
       defaultProps={{ src: "logo.png", caption: "A still, framed", frames: 150 }}
     />
+    <Composition id="LowerThird" component={LowerThird as React.FC<LowerThirdProps>} width={W} height={H} fps={FPS} durationInFrames={1} defaultProps={{ title: "Send one", text: "Part 1 of 3" }} />
+    <Composition id="Caption" component={Caption as React.FC<CaptionProps>} width={W} height={H} fps={FPS} durationInFrames={1} defaultProps={{ text: "One line of the narration." }} />
   </>
 );

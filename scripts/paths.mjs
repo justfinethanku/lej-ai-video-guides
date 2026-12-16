@@ -29,6 +29,8 @@ if (existsSync(envPath)) {
 
 const home = (p) => p.replace(/^~(?=\/)/, process.env.HOME);
 
+export const DEMO = !!CONFIG.serveDir && resolve(join(STUDIO, CONFIG.serveDir)) === resolve(STUDIO, "demo-app");
+
 export const CONTENT = join(STUDIO, "content");
 export const MEDIA = home(process.env.GUIDES_MEDIA ?? CONFIG.media);
 

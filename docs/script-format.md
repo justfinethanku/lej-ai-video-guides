@@ -30,7 +30,9 @@ Every beat has an `id` (unique, short: `m01`, `f11r`) and `say` (the narration).
 
 Optional on any beat:
 
-- `"chapter": "Owed replies"`: this beat starts a chapter (chapter title lower third + timeline marker).
+- `"chapter": "Owed replies"`: this beat starts a chapter (chapter title lower third; a timeline marker in Resolve).
+- `"captions": "top"` or `"bottom"`: where the FFmpeg edit burns this beat's captions. Without it they go to the
+  bottom, or to the top when the beat points at something in the bottom strip.
 - `"lower": {"title": "8 seconds to undo", "text": "Then the email is gone", "at": "eight"}`: a lower third from that word.
 - `"callouts": [{"mark": "<name>", "label": "Send one", "note": "optional second line", "at": "Send", "until": "all", "side": "top|bottom|left|right", "dim": true}]`:
   a ring and label on a recorded element from one word to another (or to the beat's end). `dim: true` darkens

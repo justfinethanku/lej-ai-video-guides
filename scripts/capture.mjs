@@ -5,6 +5,7 @@ import { openSite, SITE, VIEW } from "./browser.mjs";
 import { CONFIG, isMain, media, script } from "./paths.mjs";
 
 import { atSeconds, LEAD, TAIL } from "./timing.mjs";
+import { concatFile, filmEach } from "./filming.mjs";
 export { atSeconds } from "./timing.mjs";
 const K = 1920 / VIEW.width;
 
@@ -57,6 +58,8 @@ async function box(page, sel) {
   await loc.scrollIntoViewIfNeeded();
   return loc.boundingBox();
 }
+
+const BEAT_DEADLINE = 420000;
 
 async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   const vo = JSON.parse(readFileSync(media(slug, "vo", `${beat.id}.json`), "utf8"));
@@ -162,7 +165,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
     const file = join(dir, "..", `${String(i).padStart(5, "0")}.jpg`);
     writeFileSync(file, Buffer.from(f.data, "base64"));
     const next = i + 1 < kept.length ? kept[i + 1].t : tEnd;
-    list.push(`file '${file}'`, `duration ${Math.max(0.001, next - Math.max(f.t, t0)).toFixed(4)}`);
+    list.push(concatFile(file), `duration ${Math.max(0.001, next - Math.max(f.t, t0)).toFixed(4)}`);
   });
   list.push(list[list.length - 2]);
   const listFile = join(dir, "..", "list.txt");
@@ -179,32 +182,35 @@ if (isMain(import.meta.url)) {
   const [slug, ...only] = process.argv.slice(2);
   const guide = script(slug);
   const { browser, context, page } = await openSite();
-  await context.addInitScript(CURSOR.replace("__ACCENT__", CONFIG.brand?.accent ?? "#14a155"));
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(SITE).origin }).catch(() => {});
-  const cdp = await context.newCDPSession(page);
-  const pos = { x: 720, y: 420 };
-  let failed = false;
-  let prevFilmed = null;
-  for (const [i, beat] of guide.beats.entries()) {
-    if (!beat.shot) continue;
-    if (only.length && !only.includes(beat.id)) continue;
-    if (!existsSync(media(slug, "vo", `${beat.id}.json`))) {
-      console.log(`${beat.id}  no voiceover yet; run voice.mjs first`);
-      continue;
-    }
-    try {
+  let ok = false;
+  try {
+    await context.addInitScript(CURSOR.replace("__ACCENT__", CONFIG.brand?.accent ?? "#14a155"));
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(SITE).origin }).catch(() => {});
+    const cdp = await context.newCDPSession(page);
+    const pos = { x: 720, y: 420 };
+    let prevFilmed = null;
+    const film = async (beat) => {
+      const i = guide.beats.indexOf(beat);
       const prevShot = guide.beats.slice(0, i).reverse().find((b) => b.shot);
       const prevJson = prevShot && media(slug, "capture", `${prevShot.id}.json`);
       const prevUrl = prevJson && existsSync(prevJson) ? JSON.parse(readFileSync(prevJson, "utf8")).url : null;
       await filmBeat(page, cdp, slug, beat, pos, !prevShot || prevFilmed !== prevShot.id, prevUrl);
       prevFilmed = beat.id;
-    } catch (e) {
-      failed = true;
+    };
+    const failed = async (beat, e) => {
       console.log(`${beat.id}  FAILED: ${e.message.split("\n")[0]}`);
       await page.screenshot({ path: media(slug, "capture", `${beat.id}.error.png`) }).catch(() => {});
       await cdp.send("Page.stopScreencast").catch(() => {});
-    }
+    };
+    const wanted = guide.beats.filter((beat) => beat.shot && (!only.length || only.includes(beat.id)));
+    const voiced = wanted.filter((beat) => {
+      const has = existsSync(media(slug, "vo", `${beat.id}.json`));
+      if (!has) console.log(`${beat.id}  no voiceover yet; run voice.mjs first`);
+      return has;
+    });
+    ok = await filmEach(voiced, { film, failed, close: () => browser.close() }, BEAT_DEADLINE);
+  } finally {
+    await browser.close();
   }
-  await browser.close();
-  process.exit(failed ? 1 : 0);
+  process.exit(ok ? 0 : 1);
 }

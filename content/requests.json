@@ -56,7 +56,8 @@
           { "click": "[data-tab=done]", "at": "Done" },
           { "click": "[data-tab=open]", "name": "tabs", "at": "number" }
         ]
-      }
+      },
+      "zoom": [{ "mark": "tabs", "scale": 1.6, "at": "number" }]
     },
     {
       "id": "q05",

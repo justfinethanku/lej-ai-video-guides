@@ -42,7 +42,7 @@ with open(os.path.join(STUDIO, "guides.config.json"), encoding="utf-8") as _f:
 MEDIA = os.path.expanduser(os.environ.get("GUIDES_MEDIA", CONFIG["media"]))
 PROJECT = CONFIG["resolve"]["project"]
 MUSIC = os.path.join(MEDIA, CONFIG["music"]["file"]) if CONFIG.get("music") else None
-MUSIC_DB = float(CONFIG.get("music", {}).get("db", -24))
+MUSIC_DB = float((CONFIG.get("music") or {}).get("db", -24))
 VOICE_DB = float(CONFIG["resolve"].get("voiceDb", -2))  # a mono take on a stereo track plays ~3 dB hot
 # Resolve Text+ only sees machine-installed fonts; a missing web font fails the render.
 FONT = CONFIG.get("brand", {}).get("titleFont") or CONFIG.get("brand", {}).get("font", "Inter")

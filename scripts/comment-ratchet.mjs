@@ -596,7 +596,7 @@ export function tightenRatchet(repoRoot = ROOT, ratchetPath = RATCHET_PATH) {
   fs.writeFileSync(ratchetPath, JSON.stringify({ files }, null, 2) + "\n", "utf8");
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--tighten")) {
     tightenRatchet();
   } else {
