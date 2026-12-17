@@ -14,6 +14,7 @@
     "music": "node scripts/music.mjs",
     "voice": "node scripts/voice.mjs",
     "film": "node scripts/capture.mjs",
+    "capture-spark": "node scripts/capture-spark.mjs",
     "graphics": "node scripts/graphics.mjs",
     "edit": "python3 scripts/ffmpeg_build.py",
     "cut": "python3 scripts/resolve_build.py",

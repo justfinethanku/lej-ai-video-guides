@@ -89,6 +89,14 @@ Filming clicks whatever the script says to click, on the real app. Use a demo ac
 Single steps, when you only need to redo one: `npm run voice <page> [beat...]`, `npm run film <page> [beat...]`,
 `npm run graphics <page> [beat...]`, `npm run edit <page>`. `npm run doctor` checks the setup.
 
+For a standalone sharp 2x capture of any live page (for example on DGX Spark without a full guide script):
+
+```bash
+npm run capture-spark -- --url http://127.0.0.1:4400/ --out take.mp4 --sample-frame sample.jpg --steps '[{"scrollTo":320},{"click":"#submit"}]'
+```
+
+`capture-spark` launches headless Chromium with `--force-device-scale-factor=2` and `viewport: null`, records JPEG frames through CDP `Page.screencastFrame`, scrolls with `behavior: "instant"`, and validates that every click lands strictly inside the visible recorded frame before keeping the take.
+
 ## Choices
 
 | Setting in `guides.config.json` | Default | Other choices |
