@@ -9,6 +9,7 @@ keep generated media under the configured media root. Each stage can be rerun in
 | --- | --- | --- | --- |
 | `voice.mjs` | Guide beats, voice config | `<slug>/vo/<beat>.wav` and `.json` with duration and aligned words | Kokoro on ONNX Runtime, ElevenLabs or silence; ffmpeg and ffprobe |
 | `capture.mjs` | Shot steps, voice timings | `<slug>/capture/<beat>.mp4` and `.json` with element boxes and events | Playwright, app session and ffmpeg |
+| `capture-spark.mjs` | Live URL and optional step plan | Double-scale MP4, raw JPEG frames (`take.json`) and/or sample JPEG frame | Playwright (`--force-device-scale-factor=2`, `viewport: null`), CDP `Page.screencastFrame`, instant scroll, click-bounds guard and ffmpeg |
 | `graphics.mjs` | Graphic props, voice timings, captured boxes | `<slug>/graphics/*.mov` and `manifest.json` | Remotion bundler and renderer |
 | `edit_plan.py` | Guide, voice timings, capture metadata, graphics manifest | Returns clip layout, callout track allocation, titles and markers to the caller | Python standard library; explicit studio and media roots |
 | `ffmpeg_build.py` (default edit) | Edit plan and generated media; `titles.mjs` draws lower thirds and captions with Remotion | Versioned render, `.vtt`, `.plan.json`, `EDIT-LOG.md` | FFmpeg, Python 3 |
