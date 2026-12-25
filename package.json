@@ -22,16 +22,16 @@
     "studio": "remotion studio src/index.ts"
   },
   "dependencies": {
-    "@remotion/bundler": "4.0.529",
-    "@remotion/cli": "4.0.529",
-    "@remotion/google-fonts": "4.0.529",
-    "@remotion/renderer": "4.0.529",
+    "@remotion/bundler": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/google-fonts": "4.0.551",
+    "@remotion/renderer": "4.0.551",
     "cmu-pronouncing-dictionary": "3.0.0",
     "onnxruntime-node": "1.30.0",
     "playwright-core": "^1.63.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "remotion": "4.0.529"
+    "remotion": "4.0.551"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
