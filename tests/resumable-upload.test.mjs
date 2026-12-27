@@ -104,6 +104,49 @@ test("failed HEAD retries the same bytes and persistent failures stop after six 
   assert.deepEqual(f.delays, [2000, 4000, 6000, 8000, 10000]);
 });
 
+test("a confirmed chunk resets the retry budget and backoff for the next chunk", async (t) => {
+  const f = await fixture(t, CHUNK + 17);
+  let attempts = 0;
+  await f.run({ fetchImpl: async (url, request) => {
+    if (request.method === "PATCH") {
+      attempts++;
+      if (attempts <= 5 || attempts === 7) return new Response("busy", { status: 503 });
+    }
+    return f.fetchImpl(url, request);
+  } });
+  assert.deepEqual(f.delays, [2000, 4000, 6000, 8000, 10000, 2000]);
+  assert.deepEqual(f.received.map((b) => b.length), [CHUNK, 17]);
+});
+
+test("an unsuccessful HEAD cannot confirm receipt even with the final offset", async (t) => {
+  const f = await fixture(t, 71);
+  let patches = 0, heads = 0;
+  await f.run({ fetchImpl: async (url, request) => {
+    if (request.method === "PATCH" && ++patches === 1) throw Error("connection lost before receipt");
+    if (request.method === "HEAD") {
+      heads++;
+      return new Response(null, { status: 503, headers: { "upload-offset": String(f.bytes.length) } });
+    }
+    return f.fetchImpl(url, request);
+  } });
+  assert.equal(heads, 1);
+  assert.equal(patches, 2);
+  assert.deepEqual(f.received, [f.bytes]);
+});
+
+test("an overstated PATCH acknowledgment is reconciled before sending the tail", async (t) => {
+  const f = await fixture(t, CHUNK + 17);
+  await f.run({ fetchImpl: async (url, request) => {
+    const response = await f.fetchImpl(url, request);
+    if (request.method === "PATCH" && f.received.length === 1) {
+      return new Response(null, { status: 204, headers: { "upload-offset": String(f.bytes.length) } });
+    }
+    return response;
+  } });
+  assert.deepEqual(f.received.map((b) => b.length), [CHUNK, 17]);
+  assert.deepEqual(f.calls.slice(-3).map((c) => c.method), ["PATCH", "HEAD", "PATCH"]);
+});
+
 test("invalid server resume offsets fail rather than skipping data or looping", async (t) => {
   const f = await fixture(t, 137);
   for (const offset of [null, "NaN", "-1", "138", "1.5", ""]) {
