@@ -2,10 +2,10 @@ import { open } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const CHUNK = 6 * 1024 * 1024;
-const resumeOffset = (response, size) => {
+const resumeOffset = (response, start, end) => {
   const raw = response.headers.get("upload-offset");
   const offset = Number(raw);
-  if (raw === null || !/^\d+$/.test(raw) || !Number.isSafeInteger(offset) || offset > size) {
+  if (raw === null || !/^\d+$/.test(raw) || !Number.isSafeInteger(offset) || offset < start || offset > end) {
     throw new Error("invalid Upload-Offset");
   }
   return offset;
@@ -48,7 +48,7 @@ export async function uploadResumable(path, file, type, { base, bucket, auth, fe
           body: piece,
         });
         if (res.status !== 204) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
-        const next = resumeOffset(res, size);
+        const next = resumeOffset(res, offset, offset + length);
         if (next !== offset + length) throw new Error("PATCH acknowledged an unexpected offset");
         offset = next;
         failures = 0;
@@ -56,7 +56,7 @@ export async function uploadResumable(path, file, type, { base, bucket, auth, fe
         if (++failures > 5) throw new Error(`resumable ${path} at ${offset}: ${e.message}`);
         await wait(2000 * failures);
         const head = await fetchImpl(at, { method: "HEAD", headers: { ...auth, "Tus-Resumable": "1.0.0" } }).catch(() => null);
-        if (head?.ok) offset = resumeOffset(head, size);
+        if (head?.ok) offset = resumeOffset(head, offset, offset + length);
       }
     }
     return size;

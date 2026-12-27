@@ -115,6 +115,38 @@ test("invalid server resume offsets fail rather than skipping data or looping", 
   }
 });
 
+test("HEAD cannot acknowledge bytes beyond the attempted chunk", async (t) => {
+  const f = await fixture(t, CHUNK + 17);
+  await assert.rejects(f.run({ fetchImpl: async (url, request) => {
+    if (request.method === "HEAD") {
+      return new Response(null, { headers: { "upload-offset": String(f.bytes.length) } });
+    }
+    const response = await f.fetchImpl(url, request);
+    if (request.method === "PATCH") throw Error("reply lost");
+    return response;
+  } }), /invalid Upload-Offset/);
+  assert.deepEqual(f.received.map((b) => b.length), [CHUNK]);
+});
+
+test("HEAD cannot rewind a confirmed chunk and reset retries on each replay", async (t) => {
+  const f = await fixture(t, CHUNK + 17);
+  const offsets = [];
+  await assert.rejects(f.run({
+    fetchImpl: async (url, request) => {
+      if (request.method === "HEAD") return new Response(null, { headers: { "upload-offset": "0" } });
+      if (request.method !== "PATCH") return f.fetchImpl(url, request);
+      const offset = Number(request.headers["Upload-Offset"]);
+      offsets.push(offset);
+      if (offset === 0) return new Response(null, { status: 204, headers: { "upload-offset": String(CHUNK) } });
+      return new Response("busy", { status: 503 });
+    },
+    wait: async () => {
+      if (offsets.length >= 12) throw Error("six cycles: " + offsets.join(","));
+    },
+  }), /invalid Upload-Offset/);
+  assert.deepEqual(offsets, [0, CHUNK]);
+});
+
 test("a successful PATCH with no progress cannot report a completed upload", async (t) => {
   const f = await fixture(t, 137);
   let patches = 0;
