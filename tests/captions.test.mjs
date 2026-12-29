@@ -173,3 +173,21 @@ test("site loader requests and signs captions with the matching version's media"
   assert.equal(guide.captions, "https://storage.invalid/storage/v1/object/sign/guides/demo/v2/demo-guide-v2.vtt?token=synthetic");
   assert.equal(guide.assets[row.captions_path], guide.captions);
 });
+
+test("sentence style preserves short sentences and balances up to two lines of 42", () => {
+  const plan = captionPlan();
+  plan.beats = [plan.beats[0]];
+  const sentence = "Choose Open to find all the requests that still need a reply.";
+  plan.beats[0].narration.words = ("Hi! " + sentence + " Ready?").split(" ").map((text, i) => ({ text, start: i / 5, end: i / 5 + 0.15 }));
+  plan.captionStyle = "sentence";
+  const cues = captionCues(plan);
+  assert.deepEqual(cues.map(c => c.text.replace("\n", " ")), ["Hi!", sentence, "Ready?"]);
+  assert.equal(cues[1].text.split("\n").length, 2);
+  assert.ok(webVtt(plan).includes(cues[1].text));
+  const long = "a".repeat(105);
+  plan.beats[0].narration.words = [{ text: long, start: 0, end: 3 }];
+  const parts = captionCues(plan);
+  assert.equal(parts.map(c => c.text).join("").replaceAll("\n", ""), long);
+  assert.ok([...cues, ...parts].every(c => c.text.split("\n").length <= 2 && c.text.split("\n").every(line => line.length <= 42)));
+  assert.ok(parts[0].end <= parts[1].start);
+});

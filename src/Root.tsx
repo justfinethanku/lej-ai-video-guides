@@ -3,6 +3,8 @@ import { Callout, type CalloutProps } from "./Callout";
 import { Caption, type CaptionProps } from "./Caption";
 import { Flow, type FlowProps } from "./Flow";
 import { LowerThird, type LowerThirdProps } from "./LowerThird";
+import { Ask, type AskProps } from "./Ask";
+import { Steps, type StepsProps } from "./Steps";
 import { Still, type StillProps } from "./Still";
 import { TitleCard, type TitleCardProps } from "./TitleCard";
 import { FPS, H, W } from "./theme";
@@ -51,6 +53,26 @@ export const Root: React.FC = () => (
       durationInFrames={150}
       calculateMetadata={len}
       defaultProps={{ src: "logo.png", caption: "A still, framed", frames: 150 }}
+    />
+    <Composition
+      id="Ask"
+      component={Ask as React.FC<AskProps & Timed>}
+      width={W}
+      height={H}
+      fps={FPS}
+      durationInFrames={300}
+      calculateMetadata={len}
+      defaultProps={{ who: "You", question: "Where are open requests?", answer: [{ head: "Requests", text: "Choose Open." }], frames: 300 }}
+    />
+    <Composition
+      id="Steps"
+      component={Steps as React.FC<StepsProps & Timed>}
+      width={W}
+      height={H}
+      fps={FPS}
+      durationInFrames={300}
+      calculateMetadata={len}
+      defaultProps={{ head: "Find a request", rows: [[{ kind: "text", text: "Requests" }], [{ kind: "button", text: "Open" }]], frames: 300 }}
     />
     <Composition id="LowerThird" component={LowerThird as React.FC<LowerThirdProps>} width={W} height={H} fps={FPS} durationInFrames={1} defaultProps={{ title: "Send one", text: "Part 1 of 3" }} />
     <Composition id="Caption" component={Caption as React.FC<CaptionProps>} width={W} height={H} fps={FPS} durationInFrames={1} defaultProps={{ text: "One line of the narration." }} />

@@ -52,6 +52,27 @@ def read(path):
         return json.load(f)
 
 
+def tight_zoom(box, scale, py, where):
+    """Keep the mark in view if it fits. A wider mark can fill the crop."""
+    def pivot(start, size, extent):
+        crop = extent / scale
+        travel = extent - crop
+        preferred = (start + size / 2) / extent
+        if size <= crop:
+            pad = min(0.02 * extent, (crop - size) / 2)
+            low, high = start + size + pad - crop, start - pad
+        else:
+            low, high = start, start + size - crop
+        origin = min(high, max(low, preferred * travel))
+        return min(1, max(0, origin / travel))
+
+    if py is None:
+        py = pivot(box["y"], box["h"], 1080)
+    elif isinstance(py, bool) or not isinstance(py, (int, float)) or not 0 <= py <= 1:
+        raise ValueError(f"{where}: py must be a fraction from 0 (top) to 1 (bottom)")
+    return scale, pivot(box["x"], box["w"], 1920), 1 - py
+
+
 def plan_zooms(beat, cap, words, length):
     """A beat's zooms as pivot (frame fractions, y up), scale and start/end seconds into the take.
 
@@ -78,7 +99,14 @@ def plan_zooms(beat, cap, words, length):
             raise ValueError(f'{where}: "until" must come after "at"')
         if zooms and zs - EASE < zooms[-1]["end"]:
             raise ValueError(f"{where}: starts before the previous zoom has pulled back; leave {EASE:g} s between them")
-        safe = safe_zoom(box, scale) if "content" in box else (scale, (box["x"] + box["w"] / 2) / 1920, 1 - (box["y"] + box["h"] / 2) / 1080)
+        if z.get("tight"):
+            safe = tight_zoom(box, scale, z.get("py"), where)
+        elif "py" in z:
+            raise ValueError(f"{where}: py requires a tight zoom")
+        elif "content" in box:
+            safe = safe_zoom(box, scale)
+        else:
+            safe = (scale, (box["x"] + box["w"] / 2) / 1920, 1 - (box["y"] + box["h"] / 2) / 1080)
         if safe is None:
             print(f"{where}: left out, the page leaves no room to move")
             continue
@@ -212,12 +240,16 @@ def plan(slug, studio, media):
             titles.append({"title": lo["title"], "text": lo.get("text", ""), "start": start, "length": min(LOWER_SECONDS, t + length - start - 0.2)})
         t += length
     overlays, title_track = layout_overlays(overlays)
-    return guide, {"beats": beats, "overlays": overlays, "title_track": title_track, "titles": titles, "markers": markers, "seconds": t}
+    result = {"beats": beats, "overlays": overlays, "title_track": title_track, "titles": titles, "markers": markers, "seconds": t}
+    if guide.get("captionStyle") == "sentence":
+        result["captionStyle"] = "sentence"
+    return guide, result
 
 
 def publication_plan(p, version, timeline):
     """Snapshot the cut and still-selection metadata together for later publishing."""
     return {
+        **({"captionStyle": p["captionStyle"]} if "captionStyle" in p else {}),
         "schema_version": 2, "version": version, "timeline": timeline, "seconds": p["seconds"],
         "beats": [{k: b[k] for k in ("id", "start", "length", "vo_start", "narration", "publish")} for b in p["beats"]],
     }

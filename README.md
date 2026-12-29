@@ -69,6 +69,10 @@ clone to finished video took 6.7 minutes). The first run also downloads the voic
 own headless browser. It ends
 by printing where the video and its caption file are: `~/guide-videos/relay-desk/requests/renders/`.
 
+While the config still points at the bundled demo, run `npm run make -- queue` for a short guide to filtering
+requests. [Its script](content/queue.json) uses a tight zoom across the wide table, a cursor drawn after filming,
+sentence captions and two cards. See [Short guides](docs/script-format.md#short-guides) for the options.
+
 ## Your own app
 
 `npm run first-video` is for the demo only and refuses to run once the config points elsewhere.

@@ -2,6 +2,40 @@
 const finite = value => typeof value === "number" && Number.isFinite(value);
 const escape = text => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
+function lines(words) {
+  const text = words.map(w => w.text).join(" ");
+  if (text.length <= 42) return text;
+  let best = null;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== " " || i > 42 || text.length - i - 1 > 42) continue;
+    if (best === null || Math.abs(i - text.length / 2) < Math.abs(best - text.length / 2)) best = i;
+  }
+  return best === null ? null : text.slice(0, best) + "\n" + text.slice(best + 1);
+}
+
+function sentenceCues(words, cues) {
+  let group = [];
+  const flush = () => {
+    if (group.length) cues.push({ start: group[0].start, end: group.at(-1).end, text: lines(group) });
+    group = [];
+  };
+  for (const word of words) {
+    if (word.text.length > 42) {
+      flush();
+      const chunks = word.text.match(/.{1,42}/gu);
+      for (let i = 0; i < chunks.length; i += 2) {
+        const time = n => word.start + (word.end - word.start) * Math.min(n / chunks.length, 1);
+        cues.push({ start: time(i), end: time(i + 2), text: chunks.slice(i, i + 2).join("\n") });
+      }
+      continue;
+    }
+    if (group.length && (word.end - group[0].start > 7 || word.start - group.at(-1).end > 1 || !lines([...group, word]))) flush();
+    group.push(word);
+    if (/[.!?]["'”’)]*$/.test(word.text)) flush();
+  }
+  flush();
+}
+
 export function captionCues(plan) {
   const fail = message => { throw new Error(`Caption timing: ${message}. Rebuild the cut with aligned narration in a new version`); };
   if (!finite(plan?.seconds) || plan.seconds <= 0 || !Array.isArray(plan.beats) || !plan.beats.length) fail("missing final-cut duration or beats");
@@ -27,6 +61,11 @@ export function captionCues(plan) {
     }).filter(word => word.end > word.start);
     if (!words.length) continue;
     if (words[0].start < previousEnd) bad("narration overlaps the previous beat");
+    if (plan.captionStyle === "sentence") {
+      sentenceCues(words, cues);
+      previousEnd = words.at(-1).end;
+      continue;
+    }
     let group = [];
     const flush = () => {
       if (!group.length) return;

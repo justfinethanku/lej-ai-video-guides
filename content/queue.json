@@ -1,0 +1,47 @@
+{
+  "slug": "queue",
+  "title": "Find urgent requests",
+  "summary": "Filter the open queue by priority.",
+  "chapters": [],
+  "captionStyle": "sentence",
+  "cursor": "post",
+  "beats": [
+    {
+      "id": "question",
+      "say": "Which requests need attention first? Check the priority.",
+      "graphic": {
+        "kind": "Ask", "hold": 0.5,
+        "props": {
+          "who": "You", "question": "Which requests need attention first?",
+          "source": "Requests", "answer": [{ "head": "Priority", "text": "Look for Urgent in the open queue." }]
+        },
+        "cues": [0, "Check"]
+      }
+    },
+    {
+      "id": "filter",
+      "say": "Each row shows the priority of one open request. Choose Priority and then Urgent to narrow the list.",
+      "shot": {
+        "url": "/#/requests",
+        "steps": [
+          { "mark": "queue", "sel": ".table-wrap" },
+          { "click": "#pri", "at": "Priority#2" },
+          { "click": "[data-p=Urgent]", "at": "Urgent" }
+        ]
+      },
+      "zoom": [{ "mark": "queue", "tight": true, "py": 0.46, "scale": 1.3, "at": "priority", "until": "Choose" }]
+    },
+    {
+      "id": "reset",
+      "say": "Choose Clear to see every open request again.",
+      "graphic": {
+        "kind": "Steps", "hold": 1,
+        "props": {
+          "head": "Return to the full queue",
+          "rows": [[{ "kind": "button", "text": "Clear" }, { "kind": "text", "text": "All open requests" }]]
+        },
+        "cues": [0, "Clear", "every"]
+      }
+    }
+  ]
+}
