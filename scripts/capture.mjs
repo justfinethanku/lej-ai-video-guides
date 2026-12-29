@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { openSite, SITE, VIEW } from "./browser.mjs";
 import { CONFIG, isMain, media, script } from "./paths.mjs";
 
 import { atSeconds, LEAD, TAIL } from "./timing.mjs";
 import { concatFile, filmEach } from "./filming.mjs";
 import { checkJpeg, checkPng, frameInput, NotAPicture } from "./pictures.mjs";
-import { barBottom, loaded, settle, wordsBox } from "./settle.mjs";
+import { barBottom, loaded, settle, slide, wordsBox } from "./settle.mjs";
+import { arrow, cursorFilters, ease } from "./cursor.mjs";
 export { atSeconds } from "./timing.mjs";
 const K = 1920 / VIEW.width;
 
@@ -17,7 +18,7 @@ const CURSOR = `
     if (document.getElementById("__gcur")) return;
     const c = document.createElement("div");
     c.id = "__gcur";
-    c.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M4 2 L4 19 L8.5 14.8 L11.6 21.6 L14.4 20.4 L11.3 13.7 L17.6 13.4 Z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    c.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="${arrow}" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
     Object.assign(c.style, { position: "fixed", left: "0", top: "0", zIndex: 2147483647, pointerEvents: "none", transform: "translate(-4px,-2px)", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" });
     const r = document.createElement("div");
     r.id = "__gring";
@@ -41,15 +42,19 @@ const CURSOR = `
   if (document.readyState !== "loading") install(); else addEventListener("DOMContentLoaded", install);
 })();`;
 
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-async function glide(page, pos, x, y, ms = 550) {
+async function glide(page, pos, x, y, ms = 550, track) {
+  const a = track?.now();
   const n = Math.max(8, Math.round(ms / 16));
   for (let i = 1; i <= n; i++) {
+    // Drop late input samples in post mode. The overlay still draws every
+    // output frame, and a busy browser should not delay the click.
+    if (track && ms > 0) i = Math.min(n, Math.max(i, Math.round((track.now() - a) * 1000 * n / ms)));
     const t = ease(i / n);
     await page.mouse.move(pos.x + (x - pos.x) * t, pos.y + (y - pos.y) * t);
-    await page.waitForTimeout(ms / n);
+    const delay = track ? ms * i / n - (track.now() - a) * 1000 : ms / n;
+    if (delay > 0) await page.waitForTimeout(delay);
   }
+  if (track) track.moves.push({ a, b: track.now(), x: pos.x, y: pos.y, toX: x, toY: y });
   pos.x = x;
   pos.y = y;
 }
@@ -65,7 +70,7 @@ const shownBox = (page, sel) => page.locator(sel).first().evaluate(wordsBox);
 
 const BEAT_DEADLINE = 420000;
 
-async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
+async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl, post) {
   const vo = JSON.parse(readFileSync(media(slug, "vo", `${beat.id}.json`), "utf8"));
   const shot = beat.shot;
   const start = shot.continue && fresh && prevUrl ? prevUrl : shot.url;
@@ -75,7 +80,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
     await loaded(page);
   }
   const frames = [];
-  const dir = media(slug, "capture", `.frames-${beat.id}`, "x");
+  const dir = resolve(media(slug, "capture", `.frames-${beat.id}`, "x"));
   rmSync(join(dir, ".."), { recursive: true, force: true });
   mkdirSync(join(dir, ".."), { recursive: true });
   const onFrame = async ({ data, metadata, sessionId }) => {
@@ -111,20 +116,38 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
     marks[name] = { x: Math.round(b.x * K), y: Math.round(b.y * K), w: Math.round(b.width * K), h: Math.round(b.height * K), t: +(Date.now() / 1000 - t0).toFixed(2), content: span.map((v) => Math.round(v * K)), bar: Math.round((await page.evaluate(barBottom)) * K) };
   };
 
+  let track;
+  const move = (x, y, ms) => glide(page, pos, x, y, ms, track);
   const run = async (step, timed) => {
     const at = timed ? atSeconds(step.at, vo.words) : null;
-    const sel = step.click ?? step.hover ?? step.move ?? step.into;
+    const sel = step.click ?? step.hover ?? step.move ?? step.into ?? step.select ?? step.drag;
     if (sel) {
       if (at !== null) await until(Math.max(0, at - 0.6));
+      if (step.drag) await box(page, step.to, timed);
       const b = await box(page, sel, timed);
       const shown = await shownBox(page, sel);
       await markBox(step.name ?? sel, shown);
       const beside = Boolean(step.move);
       const x = beside ? Math.min(VIEW.width - 8, shown.x + shown.width - 4) : b.x + Math.min(b.width / 2, step.dx ?? b.width / 2);
       const y = beside ? Math.min(VIEW.height - 8, shown.y + shown.height) : b.y + b.height / 2;
-      await glide(page, pos, x, y, step.ms ?? 550);
+      await move(x, y, step.drag ? 550 : step.ms);
       if (at !== null) await until(at);
-      if (step.click || step.into) await page.mouse.click(x, y);
+      if (step.click || step.into || step.select || step.drag) track?.clicks.push({ t: track.now(), x, y });
+      if (step.select) {
+        await page.locator(sel).first().selectOption(step.option);
+      } else if (step.drag) {
+        const target = await page.locator(step.to).first().boundingBox();
+        if (!target) throw new Error(`Missing drag target: ${step.to}`);
+        const tx = target.x + target.width / 2, ty = target.y + target.height / 2;
+        if (tx < 0 || tx >= VIEW.width || ty < 0 || ty >= VIEW.height) throw new Error("Drag target must be on screen");
+        await page.mouse.down();
+        try {
+          await move(tx, ty, step.ms ?? 1300);
+          await page.mouse.move(tx, ty);
+        } finally {
+          await page.mouse.up();
+        }
+      } else if (step.click || step.into) await page.mouse.click(x, y);
       if (step.type) await page.keyboard.type(step.type, { delay: step.delay ?? 45 });
     } else {
       if (at !== null) await until(at);
@@ -133,7 +156,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
       if (step.scroll) {
         if (step.over) {
           const b = await page.locator(step.over).first().boundingBox();
-          await glide(page, pos, b.x + b.width / 2, b.y + Math.min(b.height / 2, 300));
+          await move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 300));
         }
         const n = Math.max(10, Math.round(Math.abs(step.scroll) / 25));
         for (let i = 0; i < n; i++) {
@@ -141,6 +164,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
           await page.waitForTimeout(16);
         }
       }
+      if (step.slide) await slide(page, step);
       if (step.top) {
         await settle(page, step.top, { offset: step.offset ?? 16, context: true, smooth: timed });
       }
@@ -182,6 +206,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   // Nudge a repaint so the first frame arrives now, not at the first change.
   await page.mouse.move(pos.x + 0.5, pos.y);
   t0 = Date.now() / 1000;
+  if (post) track = { from: { ...pos }, moves: [], clicks: [], now: () => Date.now() / 1000 - t0 };
   for (const step of shot.steps ?? []) await run(step, true);
   const end = Math.max(vo.seconds + TAIL, shot.min ?? 0);
   await until(end);
@@ -204,7 +229,14 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl) {
   const listFile = join(dir, "..", "list.txt");
   writeFileSync(listFile, list.join("\n"));
   const out = media(slug, "capture", `${beat.id}.mp4`);
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...frameInput(listFile), "-vf", "fps=30,scale=2880:1620:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-tune", "animation", "-movflags", "+faststart", out]);
+  const encode = ["-c:v", "libx264", "-preset", "slow", "-crf", "14", "-tune", "animation", "-movflags", "+faststart", resolve(out)];
+  if (track) {
+    track.seconds = tEnd - t0;
+    const filters = await cursorFilters(page.context().browser(), dirname(listFile), track, 2880 / VIEW.width, CONFIG.brand?.accent ?? "#14a155");
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...frameInput(listFile), ...filters, ...encode], { cwd: dirname(listFile) });
+  } else {
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...frameInput(listFile), "-vf", "fps=30,scale=2880:1620:flags=lanczos,format=yuv420p", ...encode]);
+  }
   rmSync(join(dir, ".."), { recursive: true, force: true });
   const seconds = +(tEnd - t0).toFixed(2);
   writeFileSync(media(slug, "capture", `${beat.id}.json`), JSON.stringify({ id: beat.id, lead: LEAD, seconds, frames: kept.length, marks, events, url: (({ pathname, search, hash }) => pathname + search + hash)(new URL(page.url())) }, null, 2));
@@ -217,7 +249,8 @@ if (isMain(import.meta.url)) {
   const { browser, context, page } = await openSite();
   let ok = false;
   try {
-    await context.addInitScript(CURSOR.replace("__ACCENT__", CONFIG.brand?.accent ?? "#14a155"));
+    const post = (guide.cursor ?? CONFIG.cursor) === "post";
+    if (!post) await context.addInitScript(CURSOR.replace("__ACCENT__", CONFIG.brand?.accent ?? "#14a155"));
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(SITE).origin }).catch(() => {});
     const cdp = await context.newCDPSession(page);
     const pos = { x: Math.round(VIEW.width * 0.72), y: Math.round(VIEW.height * 0.86) };
@@ -227,7 +260,7 @@ if (isMain(import.meta.url)) {
       const prevShot = guide.beats.slice(0, i).reverse().find((b) => b.shot);
       const prevJson = prevShot && media(slug, "capture", `${prevShot.id}.json`);
       const prevUrl = prevJson && existsSync(prevJson) ? JSON.parse(readFileSync(prevJson, "utf8")).url : null;
-      await filmBeat(page, cdp, slug, beat, pos, !prevShot || prevFilmed !== prevShot.id, prevUrl);
+      await filmBeat(page, cdp, slug, beat, pos, !prevShot || prevFilmed !== prevShot.id, prevUrl, post);
       prevFilmed = beat.id;
     };
     const failed = async (beat, e) => {

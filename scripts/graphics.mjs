@@ -2,7 +2,7 @@ import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
-import { atSeconds, calloutSpan, LEAD, TAIL } from "./timing.mjs";
+import { atSeconds, calloutSpan, graphicSeconds, LEAD } from "./timing.mjs";
 export { calloutSpan, LEAD, TAIL } from "./timing.mjs";
 import { FPS, MEDIA, isMain, media, script, STUDIO } from "./paths.mjs";
 
@@ -46,7 +46,7 @@ if (isMain(import.meta.url)) {
   for (const beat of guide.beats) {
     if (only.length && !only.includes(beat.id)) continue;
     const vo = read(media(slug, "vo", `${beat.id}.json`));
-    const seconds = LEAD + vo.seconds + TAIL;
+    const seconds = graphicSeconds(beat, vo.seconds);
     const entry = { seconds: +seconds.toFixed(3), voice: vo.hash, overlays: [] };
 
     if (beat.media) {

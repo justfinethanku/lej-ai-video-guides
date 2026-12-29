@@ -19,7 +19,7 @@ from unittest.mock import patch
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 import zoom_check
-from edit_plan import EASE, FPS, plan, plan_zooms, zoom_keys
+from edit_plan import EASE, FPS, plan, plan_zooms, publication_plan, zoom_keys
 
 WORDS = [{'text': 'one', 'start': 1.0, 'end': 1.2}, {'text': 'two', 'start': 2.5, 'end': 2.7}, {'text': 'three', 'start': 6.0, 'end': 6.2}]
 MARKS = {'button': {'x': 1200, 'y': 200, 'w': 240, 'h': 80}}
@@ -50,6 +50,24 @@ def render(source, path, scale, pivot, first=36, last=81):
 class PlanTests(unittest.TestCase):
     def zooms(self, zoom, beat=None, cap={'marks': MARKS}):
         return plan_zooms({'id': 's1', **(beat or {}), 'zoom': zoom}, cap, WORDS, 9.0)
+
+    def test_tight_zoom_on_wide_panel_and_manual_height(self):
+        cap = {"marks": {"panel": {"x": 10, "w": 1900, "y": 0, "h": 240, "content": [0, 1920]}}}
+        zoom = {"mark": "panel", "at": "one", "scale": 2, "tight": True}
+        auto = self.zooms([zoom], cap=cap)[0]
+        self.assertEqual((auto["x"], auto["y"], auto["scale"]), (0.5, 1, 2))
+        for py in (0, 0.35, 1):
+            self.assertEqual(self.zooms([{**zoom, "py": py}], cap=cap)[0]["y"], 1 - py)
+        for py in (-1, 1.1, "0", True, float("nan")):
+            with self.assertRaisesRegex(ValueError, "py"):
+                self.zooms([{**zoom, "py": py}], cap=cap)
+        self.assertEqual(self.zooms([{**zoom, "tight": False}], cap=cap), [])
+
+    def test_sentence_style_is_frozen_in_the_cut(self):
+        cut = {"seconds": 2, "beats": []}
+        self.assertNotIn("captionStyle", publication_plan(cut, 1, "sample"))
+        cut["captionStyle"] = "sentence"
+        self.assertEqual(publication_plan(cut, 1, "sample")["captionStyle"], "sentence")
 
     def test_plans_pivot_scale_and_times(self):
         z = self.zooms([{'mark': 'button', 'at': 'one', 'until': 'two', 'scale': 1.6}])[0]

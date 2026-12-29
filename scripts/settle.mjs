@@ -159,3 +159,17 @@ export async function settle(page, selector, { offset = 16, smooth = false, cont
     .waitForFunction(() => [...document.images].every((img) => img.complete || img.getBoundingClientRect().bottom < 0 || img.getBoundingClientRect().top > innerHeight), null, { timeout: 4000 })
     .catch(() => {});
 }
+
+// Like top, but only move the nearest scrolling panel. Don't settle the
+// outer page or try to avoid cutting text in an adjacent panel.
+export async function slide(page, { slide, offset = 12, ms = 700 }) {
+  if (!Number.isFinite(ms) || ms < 0 || !Number.isFinite(offset)) throw new Error("slide needs a finite offset and nonnegative ms");
+  const target = page.locator(slide).first();
+  const move = await target.evaluate((el, offset) => {
+    let panel = el.parentElement;
+    while (panel && !(/auto|scroll/.test(getComputedStyle(panel).overflowY) && panel.scrollHeight > panel.clientHeight + 4)) panel = panel.parentElement;
+    const top = panel && panel !== document.scrollingElement ? panel.getBoundingClientRect().top + panel.clientTop : 0;
+    return el.getBoundingClientRect().top - top - offset;
+  }, offset);
+  await target.evaluate(glide, { move, inner: true, ms });
+}

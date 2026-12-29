@@ -49,6 +49,61 @@ export function wordsFrom(alignment) {
   return words;
 }
 
+// Keep the written tokens and their spans. Guessing from the synthesized
+// words would also replace unrelated phrases that happen to sound alike.
+function pronunciation(text, said) {
+  const keys = Object.keys(said).sort((a, b) => b.length - a.length);
+  if (!keys.length) return { text, restore: words => words };
+  for (const key of keys) {
+    if (!key.trim() || typeof said[key] !== "string" || !said[key].trim()) throw new Error("voice.said needs nonempty spellings and pronunciations");
+  }
+  const escaped = keys.map(key => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const match = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${escaped.join("|")})(?![\\p{L}\\p{N}_])`, "gu");
+  // Attach punctuation to its word before grouping a multi-word spelling.
+  const spans = [];
+  let from = 0, aloud = "";
+  for (const m of text.matchAll(match)) {
+    if (m.index < from) continue;
+    const left = text.slice(0, m.index).search(/\S*$/);
+    const right = m.index + m[0].length;
+    const end = right + text.slice(right).match(/^\S*/)[0].length;
+    const before = text.slice(from, left);
+    const written = text.slice(left, end);
+    const spoken = written.replace(match, key => said[key].trim());
+    spans.push({
+      skip: before.match(/\S+/g)?.length ?? 0,
+      tokens: written.split(/\s+/),
+      count: spoken.split(/\s+/).length,
+    });
+    aloud += before + spoken;
+    from = end;
+  }
+  if (!spans.length) return { text, restore: words => words };
+  aloud += text.slice(from);
+  return {
+    text: aloud,
+    restore(words) {
+      if (words.length !== aloud.match(/\S+/g)?.length) throw new Error("voice.said alignment does not match spoken words");
+      const aligned = [];
+      let i = 0;
+      for (const { skip, tokens, count } of spans) {
+        aligned.push(...words.slice(i, i + skip));
+        i += skip;
+        const run = words.slice(i, i + count);
+        if (run.length !== count) throw new Error("voice.said alignment is incomplete");
+        i += count;
+        const start = run[0].start, end = run.at(-1).end;
+        const time = n => start + (end - start) * n / tokens.length;
+        tokens.forEach((text, n) => {
+          if (tokens.length === count) aligned.push({ ...run[n], text });
+          else aligned.push({ text, start: time(n), end: n === tokens.length - 1 ? end : time(n + 1) });
+        });
+      }
+      return aligned.concat(words.slice(i));
+    },
+  };
+}
+
 async function voice(beat, prev, next, apiKey) {
   const body = { text: beat.say, model_id: MODEL, voice_settings: SETTINGS };
   if (prev) body.previous_text = prev;
@@ -112,12 +167,14 @@ if (isMain(import.meta.url)) {
   const guide = script(slug);
   const { settings, take: makeTake } = await engine();
   const spoken = guide.beats.filter((b) => b.say);
+  const lines = spoken.map(beat => pronunciation(beat.say, V.said ?? {}));
   for (const [i, beat] of spoken.entries()) {
     if (only.length && !only.includes(beat.id)) continue;
-    const prev = spoken[i - 1]?.say;
-    const next = spoken[i + 1]?.say;
+    const line = lines[i];
+    const prev = lines[i - 1]?.text;
+    const next = lines[i + 1]?.text;
     const context = ENGINE === "elevenlabs" ? { prev, next } : {};
-    const hash = createHash("sha1").update(JSON.stringify({ ...settings, text: beat.say, ...context })).digest("hex").slice(0, 12);
+    const hash = createHash("sha1").update(JSON.stringify({ ...settings, text: beat.say, ...context, ...(line.text !== beat.say && { aloud: line.text }) })).digest("hex").slice(0, 12);
     const meta = media(slug, "vo", `${beat.id}.json`);
     const wav = media(slug, "vo", `${beat.id}.wav`);
     const audio = existsSync(wav) ? statSync(wav) : null;
@@ -126,7 +183,7 @@ if (isMain(import.meta.url)) {
     try {
       const take = join(staging, "take.wav");
       const metadata = join(staging, "take.json");
-      const words = await makeTake(beat, prev, next, staging, take);
+      const words = line.restore(await makeTake({ ...beat, say: line.text }, prev, next, staging, take));
       const seconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", take]).toString());
       if (!Number.isFinite(seconds) || seconds <= 0) throw new Error(`${beat.id}: invalid audio duration`);
       writeFileSync(metadata, JSON.stringify({ id: beat.id, hash, say: beat.say, seconds, words }, null, 2));

@@ -56,6 +56,7 @@ test("filming checks each picture before it is written and tells ffmpeg what to 
   const capture = await read("scripts/capture.mjs");
   assert.match(capture, /checkJpeg\(picture, [^\n]*\n\s+writeFileSync\(file, picture\);/);
   assert.match(capture, /checkPng\(picture, [^\n]*\n\s+writeFileSync\(path, picture\);/);
-  assert.match(capture, /\.\.\.frameInput\(listFile\)/);
+  assert.match(capture, /execFileSync\("ffmpeg", \["-loglevel", "error", "-y", \.\.\.frameInput\(listFile\), "-vf"/);
+  assert.match(capture, /\.\.\.frameInput\(listFile\), \.\.\.filters/);
   assert.match(capture, /if \(e instanceof NotAPicture\) \{[\s\S]*?process\.exit\(1\);/);
 });

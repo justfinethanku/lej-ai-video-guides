@@ -64,7 +64,26 @@ export function hideConsent() {
   document.addEventListener("DOMContentLoaded", hide);
 }
 
+export function blockedSites(hosts = []) {
+  if (!Array.isArray(hosts)) throw new Error("stayOff must be a list of hostnames");
+  const names = hosts.map(host => {
+    if (typeof host !== "string" || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.?$/i.test(host)) {
+      throw new Error("stayOff entries must be hostnames without a protocol, port or path");
+    }
+    return new URL(`https://${host}`).hostname.replace(/\.$/, "");
+  });
+  const matches = url => {
+    const name = url.hostname.replace(/\.$/, "");
+    return names.some(host => name === host || name.endsWith(`.${host}`));
+  };
+  // Playwright routes cover the first URL of a redirect chain. Also stop
+  // Chromium resolving the excluded hosts on subsequent hops.
+  const rules = names.flatMap(host => [`MAP ${host} ~NOTFOUND`, `MAP *.${host} ~NOTFOUND`]);
+  return { matches, args: rules.length ? [`--host-resolver-rules=${rules.join(",")}`] : [] };
+}
+
 export async function openSite() {
+  const blocked = blockedSites(CONFIG.stayOff);
   const from = CONFIG.session?.from ?? "none";
   let cookies = [];
   if (from === "chrome") {
@@ -73,10 +92,10 @@ export async function openSite() {
     cookies = (await sessionCookies(host)).map((c) => (local ? { name: c.name, value: c.value, domain: "localhost", path: "/", httpOnly: c.httpOnly, secure: false, sameSite: "Lax" } : c));
   }
   // Without the forced scale the screencast sends frames at the CSS size, and the film is an enlargement of them.
-  const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--hide-scrollbars", "--force-color-profile=srgb", "--font-render-hinting=none", `--force-device-scale-factor=${SCALE}`] });
+  const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: [...blocked.args, "--hide-scrollbars", "--force-color-profile=srgb", "--font-render-hinting=none", `--force-device-scale-factor=${SCALE}`] });
   // `session.from: "storage"` signs in from a saved Playwright storage state (a demo user's cookies and local storage).
   const storageState = from === "storage" ? CONFIG.session.file : undefined;
-  const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE, colorScheme: CONFIG.colorScheme ?? "light", timezoneId: CONFIG.timezone ?? "America/New_York", locale: "en-US", storageState });
+  const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE, colorScheme: CONFIG.colorScheme ?? "light", timezoneId: CONFIG.timezone ?? "America/New_York", locale: "en-US", storageState, ...(blocked.args.length && { serviceWorkers: "block" }) });
   if (cookies.length) await context.addCookies(cookies);
   // A local copy of a customer's app is filmed with no way out, so nothing on it can reach a third party.
   if (CONFIG.localOnly) await context.route((url) => !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.protocol.startsWith("http"), (route) => route.abort());
@@ -94,6 +113,10 @@ export async function openSite() {
     await context.route(`${new URL(SITE).origin}/**`, async (route) => {
       return route.fulfill(await staticFile(root, route.request().url()));
     });
+  }
+  if (blocked.args.length) {
+    await context.route(blocked.matches, route => route.abort("aborted"));
+    await context.routeWebSocket(blocked.matches, socket => socket.close());
   }
   await context.addInitScript(hideConsent);
   const page = await context.newPage();

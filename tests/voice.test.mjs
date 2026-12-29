@@ -154,3 +154,36 @@ for (const failure of ["provider", "convert", "measure", "duration"]) {
     assert.notEqual((await f.meta("b")).hash, JSON.parse(meta).hash);
   });
 }
+
+test("voice.said expands spoken hints and restores only the written words, including punctuation", async t => {
+  const f = await fixture(t);
+  f.guide.beats[0].say = "A B. AB, ABC!";
+  f.guide.beats[2].say = "Next AB.";
+  f.config.voice.said = { AB: "A B" };
+  await f.save();
+  f.ok(["a"]);
+  const { body } = (await f.calls()).find(c => c.kind === "fetch");
+  assert.equal(body.text, "A B. A B, ABC!");
+  assert.equal(body.next_text, "Next A B.");
+  const meta = await f.meta("a");
+  assert.deepEqual(meta.words.map(w => w.text), ["A", "B.", "AB,", "ABC!"]);
+  assert.deepEqual(meta.words[2], { text: "AB,", start: 0.5, end: 0.9 });
+  f.config.voice.said.AB = "Alpha Bravo";
+  await f.save();
+  f.ok(["a"]);
+  assert.notEqual((await f.meta("a")).hash, meta.hash);
+});
+
+test("voice.said handles a phrase and a literal plus sign without consuming nearby words", async t => {
+  const f = await fixture(t);
+  f.guide.beats[0].say = "Use A+ in Help Desk.";
+  f.config.voice.said = { "A+": "A plus", "Help Desk": "Support" };
+  await f.save();
+  f.ok(["a"]);
+  const { body } = (await f.calls()).find(c => c.kind === "fetch");
+  assert.equal(body.text, "Use A plus in Support.");
+  const { words } = await f.meta("a");
+  assert.deepEqual(words.map(w => w.text), f.guide.beats[0].say.split(" "));
+  assert.equal(words.at(-1).end, body.text.length / 10);
+  assert.ok(words.every((w, i) => w.start < w.end && (!i || words[i - 1].end <= w.start)));
+});

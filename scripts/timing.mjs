@@ -21,3 +21,8 @@ export function calloutSpan(c, words, beatSeconds) {
   return { start: +start.toFixed(3), end: +Math.max(start + 0.8, end).toFixed(3) };
 }
 
+export function graphicSeconds(beat, voiceSeconds) {
+  const hold = beat.graphic?.hold ?? 0;
+  if (!Number.isFinite(hold) || hold < 0) throw new Error(`${beat.id}: graphic.hold must be nonnegative seconds`);
+  return LEAD + voiceSeconds + TAIL + hold;
+}
