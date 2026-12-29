@@ -55,15 +55,16 @@ def read(path):
 def tight_zoom(box, scale, py, where):
     """Keep the mark in view if it fits. A wider mark can fill the crop."""
     def pivot(start, size, extent):
-        left, right = start / extent, (start + size) / extent
-        center = (left + right) / 2
-        span = 1 / scale
-        if right - left < span:
-            pad = min(0.02, (span - (right - left)) / 2)
-            low = (right + pad - span) / (1 - span)
-            high = (left - pad) / (1 - span)
-            center = min(high, max(low, center))
-        return min(1, max(0, center))
+        crop = extent / scale
+        travel = extent - crop
+        preferred = (start + size / 2) / extent
+        if size <= crop:
+            pad = min(0.02 * extent, (crop - size) / 2)
+            low, high = start + size + pad - crop, start - pad
+        else:
+            low, high = start, start + size - crop
+        origin = min(high, max(low, preferred * travel))
+        return min(1, max(0, origin / travel))
 
     if py is None:
         py = pivot(box["y"], box["h"], 1080)

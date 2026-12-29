@@ -33,7 +33,7 @@ Two options go at the top of the guide script. Existing scripts keep their in-pa
 
 Two settings go in `guides.config.json`.
 
-- `"voice": { "engine": "local", "said": { "FAQ": "F A Q" } }` gives the voice a literal, case-sensitive
+- `"voice": { "engine": "local", "said": { "FAQ": "F ay Q" } }` gives the voice a literal, case-sensitive
   pronunciation. Keep writing `FAQ` in the script, captions and word cues. The kit records which words
   changed so an unrelated phrase that sounds the same keeps its spelling. This also works with ElevenLabs.
 - `"stayOff": ["billing.example"]` blocks requests to that host and its subdomains in the filming browser,

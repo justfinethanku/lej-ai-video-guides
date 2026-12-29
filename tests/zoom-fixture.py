@@ -63,6 +63,20 @@ class PlanTests(unittest.TestCase):
                 self.zooms([{**zoom, "py": py}], cap=cap)
         self.assertEqual(self.zooms([{**zoom, "tight": False}], cap=cap), [])
 
+    def test_tight_zoom_maximizes_visible_area_across_the_fit_boundary(self):
+        zoom = {"mark": "panel", "at": "one", "scale": 2, "tight": True}
+        for extra in (-1, 0, 1):
+            w, h = 960 + extra, 540 + extra
+            for x, y in ((0, 0), (137, 81), (1920 - w, 1080 - h)):
+                with self.subTest(extra=extra, x=x, y=y):
+                    cap = {"marks": {"panel": {"x": x, "y": y, "w": w, "h": h}}}
+                    z = self.zooms([zoom], cap=cap)[0]
+                    left, top = z["x"] * 960, (1 - z["y"]) * 540
+                    self.assertAlmostEqual(min(x + w, left + 960) - max(x, left), min(w, 960))
+                    self.assertAlmostEqual(min(y + h, top + 540) - max(y, top), min(h, 540))
+                    manual = self.zooms([{**zoom, "py": 0.25}], cap=cap)[0]
+                    self.assertEqual((manual["x"], manual["y"]), (z["x"], 0.75))
+
     def test_sentence_style_is_frozen_in_the_cut(self):
         cut = {"seconds": 2, "beats": []}
         self.assertNotIn("captionStyle", publication_plan(cut, 1, "sample"))
