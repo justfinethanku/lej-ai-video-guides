@@ -49,8 +49,6 @@ export function wordsFrom(alignment) {
   return words;
 }
 
-// Keep the written tokens and their spans. Guessing from the synthesized
-// words would also replace unrelated phrases that happen to sound alike.
 function pronunciation(text, said) {
   const keys = Object.keys(said).sort((a, b) => b.length - a.length);
   if (!keys.length) return { text, restore: words => words };
@@ -59,7 +57,6 @@ function pronunciation(text, said) {
   }
   const escaped = keys.map(key => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const match = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${escaped.join("|")})(?![\\p{L}\\p{N}_])`, "gu");
-  // Attach punctuation to its word before grouping a multi-word spelling.
   const spans = [];
   let from = 0, aloud = "";
   for (const m of text.matchAll(match)) {

@@ -3,7 +3,6 @@ import { fontFamily, T } from "./theme";
 
 export type AskProps = { who: string; question: string; source?: string; answer: { head: string; text: string }[]; then?: string; cues?: number[]; frames?: number };
 
-// Reveal the question first, then each answer and an optional follow-up.
 export const Ask: React.FC<AskProps> = ({ who, question, answer, source, then, cues = [] }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();

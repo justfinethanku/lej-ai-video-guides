@@ -160,8 +160,6 @@ export async function settle(page, selector, { offset = 16, smooth = false, cont
     .catch(() => {});
 }
 
-// Like top, but only move the nearest scrolling panel. Don't settle the
-// outer page or try to avoid cutting text in an adjacent panel.
 export async function slide(page, { slide, offset = 12, ms = 700 }) {
   if (!Number.isFinite(ms) || ms < 0 || !Number.isFinite(offset)) throw new Error("slide needs a finite offset and nonnegative ms");
   const target = page.locator(slide).first();

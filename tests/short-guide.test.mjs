@@ -105,7 +105,6 @@ test("slide scrolls one panel, select changes the option and drag reaches a seco
     { drag: "#start", to: "#end", ms: 150 }, { waitFor: "#done", timeout: 2000 }];
   await writeFile(join(dir, "content/demo.json"), JSON.stringify({ cursor: "post", beats: [{ id: "one", shot: { url: "/", settle: 0, steps } }] }));
   await writeFile(join(dir, "demo/vo/one.json"), JSON.stringify({ seconds: 1, words: [] }));
-  // The real browser must finish all three interactions. Skip the expensive video encode.
   await writeFile(join(dir, "bin/ffmpeg"), '#!/bin/sh\ntest -s cursor.png && test -s ring-1.png\n', { mode: 0o755 });
   const run = spawnSync(process.execPath, ["scripts/capture.mjs", "demo"], {
     cwd: dir, encoding: "utf8", timeout: 30000,

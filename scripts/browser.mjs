@@ -76,8 +76,6 @@ export function blockedSites(hosts = []) {
     const name = url.hostname.replace(/\.$/, "");
     return names.some(host => name === host || name.endsWith(`.${host}`));
   };
-  // Playwright routes cover the first URL of a redirect chain. Also stop
-  // Chromium resolving the excluded hosts on subsequent hops.
   const rules = names.flatMap(host => [`MAP ${host} ~NOTFOUND`, `MAP *.${host} ~NOTFOUND`]);
   return { matches, args: rules.length ? [`--host-resolver-rules=${rules.join(",")}`] : [] };
 }

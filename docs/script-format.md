@@ -25,6 +25,7 @@ Two options go at the top of the guide script. Existing scripts keep their in-pa
 
 - `"cursor": "post"` records glides and clicks, then draws the pointer and click rings at 30 fps as FFmpeg
   encodes the take. The pointer moves even when the page barely repaints. Stills taken during filming omit it.
+  FFmpeg positions the pointer on its output clock so buffering cannot move a click ahead of its cue.
   You can also set this in `guides.config.json` for all guides. The script takes precedence.
 - `"captionStyle": "sentence"` starts a new cue for each sentence. Each cue fits up to two lines of 42 characters.
   Long sentences and long pauses can split a cue. The saved edit plan carries the style into both the burned
@@ -33,10 +34,12 @@ Two options go at the top of the guide script. Existing scripts keep their in-pa
 Two settings go in `guides.config.json`.
 
 - `"voice": { "engine": "local", "said": { "FAQ": "F A Q" } }` gives the voice a literal, case-sensitive
-  pronunciation. Keep writing `FAQ` in the script, captions and word cues. The setting also works with ElevenLabs.
+  pronunciation. Keep writing `FAQ` in the script, captions and word cues. The kit records which words
+  changed so an unrelated phrase that sounds the same keeps its spelling. This also works with ElevenLabs.
 - `"stayOff": ["billing.example"]` blocks requests to that host and its subdomains in the filming browser,
   including on other ports. Use hostnames without paths or protocols. Service workers are disabled when the
-  list is set. This helps avoid visiting a linked site during a take. It is not a network sandbox.
+  list is set. The browser also blocks hostname resolution on redirects. Use network isolation for jobs
+  that require a sandbox.
 
 ### Cards
 

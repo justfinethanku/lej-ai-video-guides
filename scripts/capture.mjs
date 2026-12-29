@@ -46,8 +46,6 @@ async function glide(page, pos, x, y, ms = 550, track) {
   const a = track?.now();
   const n = Math.max(8, Math.round(ms / 16));
   for (let i = 1; i <= n; i++) {
-    // Drop late input samples in post mode. The overlay still draws every
-    // output frame, and a busy browser should not delay the click.
     if (track && ms > 0) i = Math.min(n, Math.max(i, Math.round((track.now() - a) * 1000 * n / ms)));
     const t = ease(i / n);
     await page.mouse.move(pos.x + (x - pos.x) * t, pos.y + (y - pos.y) * t);

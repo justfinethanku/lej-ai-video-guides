@@ -4,7 +4,6 @@ import { fontFamily, T } from "./theme";
 type Part = { kind: "text" | "button" | "address"; text: string };
 export type StepsProps = { head: string; rows: Part[][]; cues?: number[]; frames?: number };
 
-// The buttons to press in another app, in order. Drawn as a card so it is not mistaken for that app's own window.
 export const Steps: React.FC<StepsProps> = ({ head, rows, cues = [] }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();

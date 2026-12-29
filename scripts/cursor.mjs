@@ -5,8 +5,6 @@ import { checkPng } from "./pictures.mjs";
 export const arrow = "M4 2 L4 19 L8.5 14.8 L11.6 21.6 L14.4 20.4 L11.3 13.7 L17.6 13.4 Z";
 export const ease = t => t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 
-// Draw the same pointer as the in-page cursor, in a clean, blank browser
-// context. Only the kit supplies pixels for these extra FFmpeg inputs.
 async function pictures(browser, dir, accent, scale) {
   const page = await browser.newPage();
   try {
@@ -50,8 +48,6 @@ async function pictures(browser, dir, accent, scale) {
   }
 }
 
-// Evaluate on the overlay's own output clock. Sending commands upstream
-// of buffered filters can move the cursor several frames too early.
 export function pointerOverlay({ from, moves }, scale) {
   function axis(key, target) {
     const terms = [String(from[key] * scale - Math.ceil(32 * scale))];

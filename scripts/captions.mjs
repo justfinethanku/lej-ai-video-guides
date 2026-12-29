@@ -2,7 +2,6 @@
 const finite = value => typeof value === "number" && Number.isFinite(value);
 const escape = text => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-// Fit a sentence on one line when possible, otherwise balance two lines.
 function lines(words) {
   const text = words.map(w => w.text).join(" ");
   if (text.length <= 42) return text;
@@ -21,7 +20,6 @@ function sentenceCues(words, cues) {
     group = [];
   };
   for (const word of words) {
-    // Split a single long identifier without losing characters or inventing spaces.
     if (word.text.length > 42) {
       flush();
       const chunks = word.text.match(/.{1,42}/gu);
