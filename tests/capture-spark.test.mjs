@@ -284,6 +284,19 @@ test("capture-spark stays idle on import and runs from a symlinked path with spa
   assert.match(help.stdout, /Page\.screencastFrame/);
 });
 
+test("a page that keeps moving is filmed at its real speed", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "spark-speed-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const out = join(dir, "take.mp4");
+  const page = "<style>@keyframes m{to{transform:translateX(900px)}}p{width:80px;height:80px;background:%23000;animation:m 2s linear infinite}</style><p>";
+  const run = await runCli(["--url", `data:text/html,${page}`, "--out", out, "--steps", '[{"wait":1500}]', "--json"]);
+  assert.equal(run.status, 0, run.stderr);
+  const { frames, seconds } = JSON.parse(run.stdout);
+  assert.ok(frames / seconds > 35, `${frames} pictures in ${seconds} s`);
+  const filmed = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], { encoding: "utf8" }));
+  assert.ok(Math.abs(filmed - seconds) < 0.25, `${filmed} s of video for ${seconds} s of page`);
+});
+
 test("live Spark capture produces sharp 2x 2560x1440 frames with instant scroll and validated in-frame click", async (t) => {
   const url = await startTestServer(t);
   const dir = await mkdtemp(join(tmpdir(), "spark-live-ok-"));

@@ -8,8 +8,8 @@ Run commands from the repository root. The install commands are in the
 
 - macOS on Apple silicon, or Linux x86_64 or ARM64. Intel Macs have no local voice (ONNX Runtime ships no binary for
   them); Windows is untested.
-- Node 20 or newer with `npx`, Python 3, and FFmpeg with `libx264` and the `perspective` filter (the Ubuntu and
-  Homebrew packages have both).
+- Node 20 or newer with `npx`, Python 3, and FFmpeg 5 or newer with `libx264` and the `perspective` filter (the Ubuntu
+  24.04 and Homebrew packages have both).
 - A writable media folder outside git (`media` in `guides.config.json`).
 - Internet access for the installs, the voice model (first use, cached in `~/.cache/lej-guides`, or `GUIDES_CACHE`),
   Remotion's browser and the Inter font at render time.
