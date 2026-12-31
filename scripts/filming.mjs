@@ -27,4 +27,4 @@ export async function filmEach(beats, { film, failed, close }, ms) {
   return ok;
 }
 
-export const concatFile = (path) => `file '${path.replace(/'/g, "'\\''")}'`;
+export const concatFile = (path) => `file '${path.replace(/'/g, "'\\''")}'\noption framerate 60`;

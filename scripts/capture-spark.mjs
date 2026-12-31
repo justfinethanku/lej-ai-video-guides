@@ -519,7 +519,7 @@ export async function captureSpark({
       writeFileSync(fullPath, sorted[i].data);
       frameFiles.push(name);
       const nextT = i + 1 < sorted.length ? sorted[i + 1].t : Math.max(sorted[i].t + 1 / fps, firstT + Math.max(0.25, tEnd - t0));
-      const duration = Math.max(1 / fps, nextT - sorted[i].t);
+      const duration = Math.max(0.001, nextT - sorted[i].t);
       concatLines.push(concatFile(fullPath), `duration ${duration.toFixed(4)}`);
     }
     concatLines.push(concatLines[concatLines.length - 2]);

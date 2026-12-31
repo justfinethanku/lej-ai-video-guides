@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { concatFile, filmEach } from "../scripts/filming.mjs";
+import { frameInput } from "../scripts/pictures.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const example = JSON.parse(await readFile(join(ROOT, "guides.config.example.json"), "utf8"));
@@ -101,6 +102,18 @@ test("FFmpeg can read frames from a folder with an apostrophe in its name", asyn
   execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=s=64x64", "-frames:v", "1", frame]);
   await writeFile(join(dir, "list.txt"), `${concatFile(frame)}\nduration 0.1000\n`);
   execFileSync("ffmpeg", ["-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(dir, "list.txt"), "-f", "null", "-"]);
+});
+
+test("a scroll filmed at 60 pictures a second has no repeated frame at 30", async (t) => {
+  const dir = await temp(t, "guides-scroll-");
+  const pictures = 60;
+  execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=60", "-frames:v", String(pictures), join(dir, "%05d.jpg")]);
+  const list = Array.from({ length: pictures }, (_, i) => `${concatFile(join(dir, `${String(i + 1).padStart(5, "0")}.jpg`))}\nduration ${(1 / 60).toFixed(4)}\n`);
+  await writeFile(join(dir, "list.txt"), list.join(""));
+  const out = execFileSync("ffmpeg", ["-loglevel", "error", ...frameInput(join(dir, "list.txt")), "-vf", "fps=30", "-f", "framemd5", "-"], { encoding: "utf8" });
+  const hashes = out.split("\n").filter((line) => line && !line.startsWith("#")).map((line) => line.split(",").at(-1).trim());
+  assert.ok(hashes.length >= 30 && hashes.length <= 31, `${hashes.length} frames`);
+  assert.equal(new Set(hashes).size, hashes.length);
 });
 
 test("the comment ratchet still runs when called through a symlinked folder", async (t) => {
