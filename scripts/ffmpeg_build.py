@@ -92,9 +92,9 @@ def segment(beat, overlays, titles, out, frame=None):
     graph = [f"[0:v]{','.join(chain)}[v0]"]
     last = "v0"
     for i, o in enumerate(overlays):
-        offset = o["start"] - beat["start"]
+        offset = round(o["start"] * FPS) - round(beat["start"] * FPS)
         inputs += ["-i", o["file"]]
-        graph.append(f"[{i + 2}:v]fps={FPS},trim=end_frame={int(round(o['length'] * FPS))},setpts=PTS-STARTPTS+{offset:.4f}/TB[c{i}]")
+        graph.append(f"[{i + 2}:v]fps={FPS},trim=end_frame={int(round(o['length'] * FPS))},setpts=PTS-STARTPTS+{offset}[c{i}]")
         graph.append(f"[{last}][c{i}]overlay=eof_action=pass[v{i + 1}]")
         last = f"v{i + 1}"
     if frame and beat.get("filmed"):

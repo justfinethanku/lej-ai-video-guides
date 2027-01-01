@@ -2,7 +2,7 @@ import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
-import { atSeconds, calloutSpan, graphicSeconds, LEAD } from "./timing.mjs";
+import { atSeconds, calloutFrames, calloutSpan, graphicSeconds, LEAD } from "./timing.mjs";
 export { calloutSpan, LEAD, TAIL } from "./timing.mjs";
 import { FPS, MEDIA, isMain, media, script, STUDIO } from "./paths.mjs";
 
@@ -76,15 +76,15 @@ if (isMain(import.meta.url)) {
 
     if (beat.callouts?.length) {
       const cap = read(media(slug, "capture", `${beat.id}.json`));
+      const spans = calloutFrames(beat.callouts.map((c) => ({ ...calloutSpan(c, vo.words, Math.max(seconds, cap.seconds)), dim: c.dim ?? true })), FPS);
       for (const [i, c] of beat.callouts.entries()) {
         const box = cap.marks[c.mark];
         if (!box) throw new Error(`${beat.id}: no mark "${c.mark}" in the capture (marks: ${Object.keys(cap.marks).join(", ")})`);
-        const span = calloutSpan(c, vo.words, Math.max(seconds, cap.seconds));
-        const frames = Math.round((span.end - span.start) * FPS);
+        const { from, to, ...fades } = spans[i];
         const out = media(slug, "graphics", `${beat.id}-callout-${i + 1}.mov`);
         // note: "" when absent, so the composition's sample default never shows.
-        await render("Callout", { box, label: c.label, note: c.note ?? "", side: c.side ?? "bottom", dim: c.dim ?? true, frames }, out, true);
-        entry.overlays.push({ file: out, start: span.start, end: span.end, label: c.label });
+        await render("Callout", { box, label: c.label, note: c.note ?? "", side: c.side ?? "bottom", ...fades, frames: to - from }, out, true);
+        entry.overlays.push({ file: out, start: from / FPS, end: to / FPS, label: c.label });
       }
     }
     manifest[beat.id] = entry;

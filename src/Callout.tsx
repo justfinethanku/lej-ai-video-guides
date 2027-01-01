@@ -10,17 +10,20 @@ export type CalloutProps = {
   side?: "top" | "bottom" | "left" | "right";
   dim?: boolean;
   background?: string;
+  dimUntil?: number;
+  dimmed?: boolean;
 };
 
 const PAD = 8;
 
-export const Callout: React.FC<CalloutProps> = ({ box, label, note, side = "bottom", dim = true, background }) => {
+export const Callout: React.FC<CalloutProps> = ({ box, label, note, side = "bottom", dim = true, background, dimUntil, dimmed }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const still = !!background;
   const enter = still ? 1 : spring({ frame, fps, config: { damping: 200 }, durationInFrames: 14 });
   const exit = still ? 1 : interpolate(frame, [durationInFrames - 8, durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const o = enter * exit;
+  const dimming = (dimmed ? 1 : enter) * (dimUntil === undefined ? exit : Number(frame < dimUntil));
   const grow = interpolate(enter, [0, 1], [10, 0]);
 
   const r = { x: box.x - PAD - grow, y: box.y - PAD - grow, w: box.w + 2 * (PAD + grow), h: box.h + 2 * (PAD + grow) };
@@ -40,7 +43,7 @@ export const Callout: React.FC<CalloutProps> = ({ box, label, note, side = "bott
     <AbsoluteFill style={{ fontFamily }}>
       {background ? <Img src={background} style={{ width: W, height: H }} /> : null}
       {dim ? (
-        <svg width={W} height={H} style={{ position: "absolute", inset: 0, opacity: o }}>
+        <svg width={W} height={H} style={{ position: "absolute", inset: 0, opacity: dimming }}>
           <defs>
             <mask id="hole">
               <rect width={W} height={H} fill="white" />
