@@ -128,7 +128,7 @@ function glide(el, { move, inner, ms }) {
       const p = Math.min(1, Math.max(0, (now - began) / ms));
       scroller.scrollTop = from + move * (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
       if (p < 1) requestAnimationFrame(step);
-      else done(null);
+      else done({ from: (performance.timeOrigin + began) / 1000, seconds: ms / 1000, moved: Math.abs(scroller.scrollTop - from) });
     };
     requestAnimationFrame(step);
   });
@@ -169,5 +169,5 @@ export async function slide(page, { slide, offset = 12, ms = 700 }) {
     const top = panel && panel !== document.scrollingElement ? panel.getBoundingClientRect().top + panel.clientTop : 0;
     return el.getBoundingClientRect().top - top - offset;
   }, offset);
-  await target.evaluate(glide, { move, inner: true, ms });
+  return target.evaluate(glide, { move, inner: true, ms });
 }
