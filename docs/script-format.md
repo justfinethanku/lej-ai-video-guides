@@ -129,7 +129,7 @@ recorded box for callouts and zooms, defaulting to the selector):
 | `{"into": sel, "type": "text", "delay": 45}` | clicks the field and types |
 | `{"type": "text"}` | types wherever the caret already is (click the field, `{"press": "ControlOrMeta+End"}`, then type to add to the end) |
 | `{"press": "Escape"}` | a key; `ControlOrMeta+A` works |
-| `{"slide": sel, "offset": 12, "ms": 700}` | ease the target to 12 px below the nearest scrolling panel's top, falling back to the page. Movement starts on the cue |
+| `{"slide": sel, "offset": 12, "ms": 700}` | ease the target to 12 px below the nearest scrolling panel's top, falling back to the page. Movement starts on the cue. Filming prints `SLOW` when the computer could not keep up with the move; film that beat again |
 | `{"select": "#priority", "option": "high"}` | choose an option by value in a native select. For a label use `"option": {"label": "High"}` |
 | `{"drag": "#item", "to": "#tray", "ms": 1300}` | press on the cue, glide to the target center and release. Keep both elements visible |
 | `{"scroll": 600, "over": sel}` | a smooth wheel scroll over an element |

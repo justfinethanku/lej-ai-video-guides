@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { concatFile, filmEach } from "../scripts/filming.mjs";
+import { concatFile, filmEach, stuckSlides } from "../scripts/filming.mjs";
 import { frameInput } from "../scripts/pictures.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -114,6 +114,18 @@ test("a scroll filmed at 60 pictures a second has no repeated frame at 30", asyn
   const hashes = out.split("\n").filter((line) => line && !line.startsWith("#")).map((line) => line.split(",").at(-1).trim());
   assert.ok(hashes.length >= 30 && hashes.length <= 31, `${hashes.length} frames`);
   assert.equal(new Set(hashes).size, hashes.length);
+});
+
+test("a slide that stood still while it should move is named, and a smooth or unmoved one is not", () => {
+  const every = (rate) => Array.from({ length: 100 }, (_, i) => 99 + i / rate);
+  const slide = { from: 100, seconds: 0.8, moved: 900 };
+  const found = (times, change) => stuckSlides(times, [{ ...slide, ...change }]).map(({ still }) => +still.toFixed(2));
+  assert.deepEqual(found(every(60)), []);
+  assert.deepEqual(found(every(30)), []);
+  assert.deepEqual(found(every(10)), [0.1]);
+  assert.deepEqual(found([]), [0.4]);
+  assert.deepEqual(found(every(60).filter((t) => t < 100.3 || t > 100.5)), [0.23]);
+  assert.deepEqual(found([], { moved: 0 }), []);
 });
 
 test("the comment ratchet still runs when called through a symlinked folder", async (t) => {

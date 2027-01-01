@@ -5,7 +5,7 @@ import { openSite, SITE, VIEW } from "./browser.mjs";
 import { CONFIG, isMain, media, script } from "./paths.mjs";
 
 import { atSeconds, LEAD, TAIL } from "./timing.mjs";
-import { concatFile, filmEach } from "./filming.mjs";
+import { concatFile, filmEach, stuckSlides } from "./filming.mjs";
 import { checkJpeg, checkPng, frameInput, NotAPicture } from "./pictures.mjs";
 import { barBottom, loaded, settle, slide, wordsBox } from "./settle.mjs";
 import { arrow, cursorFilters, ease } from "./cursor.mjs";
@@ -78,6 +78,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl, post) {
     await loaded(page);
   }
   const frames = [];
+  const slides = [];
   const dir = resolve(media(slug, "capture", `.frames-${beat.id}`, "x"));
   rmSync(join(dir, ".."), { recursive: true, force: true });
   mkdirSync(join(dir, ".."), { recursive: true });
@@ -162,7 +163,10 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl, post) {
           await page.waitForTimeout(16);
         }
       }
-      if (step.slide) await slide(page, step);
+      if (step.slide) {
+        const moved = await slide(page, step);
+        if (moved) slides.push(moved);
+      }
       if (step.top) {
         await settle(page, step.top, { offset: step.offset ?? 16, context: true, smooth: timed });
       }
@@ -199,6 +203,7 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl, post) {
   for (const step of shot.prep ?? []) await run(step, false);
   for (const k of Object.keys(marks)) delete marks[k];
   events.length = 0;
+  slides.length = 0;
   cdp.on("Page.screencastFrame", onFrame);
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, everyNthFrame: 1 });
   // Nudge a repaint so the first frame arrives now, not at the first change.
@@ -239,6 +244,9 @@ async function filmBeat(page, cdp, slug, beat, pos, fresh, prevUrl, post) {
   const seconds = +(tEnd - t0).toFixed(2);
   writeFileSync(media(slug, "capture", `${beat.id}.json`), JSON.stringify({ id: beat.id, lead: LEAD, seconds, frames: kept.length, marks, events, url: (({ pathname, search, hash }) => pathname + search + hash)(new URL(page.url())) }, null, 2));
   console.log(`${beat.id}  ${seconds.toFixed(1)} s  ${kept.length} frames  marks: ${Object.keys(marks).join(", ") || "-"}`);
+  for (const { from, still } of stuckSlides(kept.map((f) => f.t), slides)) {
+    console.log(`${beat.id}  SLOW: the picture stood still for ${still.toFixed(2)} s in the slide at ${(from - t0).toFixed(1)} s. Close other work, film it again with "npm run film ${slug} ${beat.id}", then rebuild the guide.`);
+  }
 }
 
 if (isMain(import.meta.url)) {

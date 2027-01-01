@@ -28,3 +28,12 @@ export async function filmEach(beats, { film, failed, close }, ms) {
 }
 
 export const concatFile = (path) => `file '${path.replace(/'/g, "'\\''")}'\noption framerate 60`;
+
+export function stuckSlides(times, slides) {
+  return slides.flatMap(({ from, seconds, moved }) => {
+    const [fast, slow] = [from + seconds / 4, from + seconds * 0.75];
+    const seen = [fast, ...times.filter((t) => t > fast && t < slow).sort((a, b) => a - b), slow];
+    const still = Math.max(...seen.slice(1).map((t, i) => t - seen[i]));
+    return moved > 100 && still > 0.08 ? [{ from, still }] : [];
+  });
+}
