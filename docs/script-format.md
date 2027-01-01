@@ -95,7 +95,8 @@ Optional on any beat:
 - `"lower": {"title": "8 seconds to undo", "text": "Then the email is gone", "at": "eight"}`: a lower third from that word.
 - `"callouts": [{"mark": "<name>", "label": "Send one", "note": "optional second line", "at": "Send", "until": "all", "side": "top|bottom|left|right", "dim": true}]`:
   a ring and label on a recorded element from one word to another (or to the beat's end). `dim: true` darkens
-  everything else; use `false` when several things are pointed at in a row.
+  everything else. When the next dimmed callout in the beat starts within half a second, the page stays dark and
+  this ring and label stay up until then.
 - `"zoom": [{"mark": "<name>", "at": "word", "until": "word", "scale": 1.5}]`: push in on an element. Keep zooms and
   callouts at different moments: callout positions are drawn for the unzoomed frame. A zoom takes 0.6 s to push in
   (arriving on `at`) and 0.6 s to pull back (finishing on `until`, or just before the beat ends). The build refuses

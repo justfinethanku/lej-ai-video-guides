@@ -56,6 +56,17 @@ class Build(unittest.TestCase):
             fb.segment(flat, [], [], at("flat.mkv"))
             self.assertTrue([r for r in zoom_check.verify(at("flat.mkv"), {"beats": [beat]}) if not r["ok"]])
 
+    def test_a_callout_starts_on_the_frame_resolve_uses(self):
+        with tempfile.TemporaryDirectory() as d:
+            at = lambda name: os.path.join(d, name)  # noqa: E731
+            make("-f", "lavfi", "-i", "color=c=black:s=1920x1080:rate=30:duration=2", "-pix_fmt", "yuv420p", "-c:v", "libx264", at("take.mp4"))
+            make("-f", "lavfi", "-i", "color=c=red:s=1920x1080:rate=30:duration=0.5", "-c:v", "qtrle", at("callout.mov"))
+            make("-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-ar", "48000", at("vo.wav"))
+            beat = {"id": "a", "picture": at("take.mp4"), "from": 0.0, "start": 0.0, "length": 2.0, "zooms": [], "vo": at("vo.wav"), "vo_start": 0.5}
+            fb.segment(beat, [{"file": at("callout.mov"), "start": 1.36, "length": 0.5}], [], at("seg.mkv"))
+            red = [pixel(at("seg.mkv"), (frame - 0.5) / 30, 200, 200)[0] > 200 for frame in (40, 41, 55, 56)]
+            self.assertEqual(red, [False, True, True, False])
+
     def test_a_short_zoom_pulls_back_by_its_end_and_media_keeps_its_shape(self):
         with tempfile.TemporaryDirectory() as d:
             at = lambda name: os.path.join(d, name)  # noqa: E731

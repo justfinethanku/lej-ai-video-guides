@@ -26,3 +26,18 @@ export function graphicSeconds(beat, voiceSeconds) {
   if (!Number.isFinite(hold) || hold < 0) throw new Error(`${beat.id}: graphic.hold must be nonnegative seconds`);
   return LEAD + voiceSeconds + TAIL + hold;
 }
+
+const HANDOVER_FRAMES = 15;
+
+export function calloutFrames(spans, fps) {
+  const out = spans.map((s) => ({ from: Math.round(s.start * fps), to: Math.round(s.end * fps), dim: s.dim }));
+  const dimming = out.filter((c) => c.dim).sort((a, b) => a.from - b.from);
+  for (const c of dimming) {
+    const next = dimming.find((o) => o.from > c.from && o.to > c.to);
+    if (!next || Math.abs(next.from - c.to) > HANDOVER_FRAMES) continue;
+    c.dimUntil = next.from - c.from;
+    c.to = Math.max(c.to, next.from);
+    next.dimmed = true;
+  }
+  return out;
+}

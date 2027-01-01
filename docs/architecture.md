@@ -18,8 +18,8 @@ keep generated media under the configured media root. Each stage can be rerun in
 
 [`paths.mjs`](../scripts/paths.mjs) loads machine configuration and optional environment values for the Node CLIs.
 [`browser.mjs`](../scripts/browser.mjs) owns Chromium discovery, borrowed session cookies and local static routing.
-[`timing.mjs`](../scripts/timing.mjs) owns shared Node word-cue matching and narration lead/tail values. Capture and
-graphics import it directly; using cue timing does not import a browser, renderer or machine configuration.
+[`timing.mjs`](../scripts/timing.mjs) owns shared Node word-cue matching, narration lead/tail values and how one callout
+hands over to the next. Capture and graphics import it directly; using cue timing does not import a browser, renderer or machine configuration.
 Python's `word_time` in the planner implements the matching used by Resolve titles and zooms.
 
 The offline planner also owns callout track allocation. It compares each callout's rounded start frame and
